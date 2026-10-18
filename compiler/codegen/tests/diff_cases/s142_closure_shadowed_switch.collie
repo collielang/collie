@@ -1,0 +1,23 @@
+// s142_closure_shadowed_switch：switch 各 case 体内同名遮蔽的捕获传槽（t192，S139）
+function hostSW(k integer) none {
+    integer x = 1;
+    function f() integer {
+        return x;
+    }
+    switch (k) {
+        1 {
+            integer x = 11;
+            print("a", f());
+        }
+        2 {
+            integer x = 22;
+            print("b", f());
+        }
+        default {
+            print("c", f());
+        }
+    }
+}
+hostSW(1);
+hostSW(2);
+hostSW(7);

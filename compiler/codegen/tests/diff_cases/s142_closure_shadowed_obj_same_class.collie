@@ -1,0 +1,28 @@
+// s142_closure_shadowed_obj_same_class：类名槽同名遮蔽且类名相同（t192，S139）
+// 两侧同为同一声明类的实例槽，体内字段偏移与方法分派表一致；宿主槽重赋子类
+// 实例后体内按运行期类 id 分派（解释器同一份扁平字段表 + 动态类方法查找）
+class SH1Animal {
+    public integer v = 0;
+    public function vo() integer { return this.v + 1; }
+}
+class SH1Dog extends SH1Animal {
+    public integer v = 7;
+}
+function hostUp() none {
+    SH1Animal x = new SH1Animal();
+    function f() none {
+        print("a", x.vo(), "v", x.v);
+    }
+    x = new SH1Dog();
+    f();
+    {
+        SH1Animal x = new SH1Animal();
+        f();
+    }
+    {
+        SH1Animal x = new SH1Dog();
+        f();
+    }
+    print("b", x.v);
+}
+hostUp();

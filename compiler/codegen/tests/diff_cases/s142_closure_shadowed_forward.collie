@@ -1,0 +1,39 @@
+// s142_closure_shadowed_forward：逐层转发的捕获在遮蔽调用点取内层槽（t192，S139）
+function hostDeep() none {
+    integer x = 1;
+    function f() integer {
+        return x;
+    }
+    {
+        integer x = 2;
+        function g() integer {
+            return f() + x;
+        }
+        print("a", g());
+    }
+    print("b", f());
+}
+hostDeep();
+function hostParam(x integer) integer {
+    function f() integer {
+        return x;
+    }
+    {
+        integer x = 42;
+        return f();
+    }
+}
+print("c", hostParam(7));
+function hostChain() none {
+    integer x = 1;
+    function f() integer {
+        return x;
+    }
+    function h() integer {
+        integer x = 8;
+        return f() + x;
+    }
+    print("d", h());
+    print("e", f());
+}
+hostChain();

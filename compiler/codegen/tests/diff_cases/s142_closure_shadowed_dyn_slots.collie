@@ -1,0 +1,56 @@
+// s142_closure_shadowed_dyn_slots：动态承载槽与容器槽的同名遮蔽（t192，S139）
+// object 槽两侧同为 {tag,bits}、array 槽两侧同为静态同质 elem、byte/word 同上限，
+// 表示全等即传内层槽；体内消费按调用点那一份的运行期 tag 分派
+function hostDyn() none {
+    object o = 1;
+    function f() none {
+        print("a", o);
+    }
+    o = "first";
+    f();
+    {
+        object o = [1, 2];
+        f();
+    }
+    {
+        object o = true;
+        f();
+    }
+    print("b", o);
+    function g() none {
+        print("c", o.length);
+    }
+    {
+        object o = "abc";
+        g();
+    }
+    {
+        object o = [1, 2, 3];
+        g();
+    }
+}
+hostDyn();
+function hostArr() none {
+    array a = [1, 2];
+    function f() none {
+        print("d", a, "e", a[0]);
+    }
+    {
+        array a = [3, 4];
+        f();
+    }
+    print("f", a);
+}
+hostArr();
+function hostBit() none {
+    byte x = 1;
+    function f() none {
+        print("g", x);
+    }
+    {
+        byte x = 200;
+        f();
+    }
+    print("h", x);
+}
+hostBit();

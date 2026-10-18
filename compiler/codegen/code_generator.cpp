@@ -222,8 +222,8 @@ bool ctor_definite_assign_stmts(
 // 递归遍历一个函数体子树，收集其中出现的所有标识符名（IdentifierExpr 读、
 // AssignExpr 写目标），含更深层嵌套函数体内引用（供逐层按引用转发捕获），但
 // 不下探 ClassStmt 成员（类方法非闭包，不捕获宿主局部）。收集到的是"候选名"，
-// 是否真为捕获由调用侧按宿主作用域 + cell_id 一致性判定：被宿主遮蔽/命中全局/
-// 函数绑定/元组的自然被过滤或成为无害死参。set 保证去重且有序 → 原型签名稳定。
+// 是否真为捕获由调用侧按宿主作用域解析判定：被宿主遮蔽/命中全局/函数绑定/
+// 元组解构槽的自然被过滤或成为无害死参。set 保证去重且有序 → 原型签名稳定。
 void collect_free_idents_expr(const Expr* e, std::set<std::string>& out);
 void collect_free_idents_stmt(const Stmt* s, std::set<std::string>& out);
 
@@ -1521,14 +1521,22 @@ void CodeGenerator::visitCall(const CallExpr& expr) {
                                                expr.paren().line(),
                                                expr.paren().column()));
             }
-            // 闭包捕获实参（t141）：签名尾随等长 ptr 形参，逐捕获传宿主单元地址。
-            // 据 cell_id 一致性取当前作用域可见的同名变量槽——一致即同一单元
-            // （宿主 alloca / 内层转发所得 ptr / 自递归自身捕获绑定），不一致即
-            // 该名已被内层新声明遮蔽，此刻无从取得登记的宿主槽指针，保守拒编不错编。
+            // 闭包捕获实参（t141，调用点解析改造 t192/S139）：签名尾随等长 ptr
+            // 形参，逐捕获传「调用点此刻可见的同名绑定」的槽地址。解释器函数
+            // 调用在**调用点**环境上压新作用域（interpreter.cpp:271
+            // `ScopeGuard guard(env_)`）后只形参，体内自由名沿调用点链由内向外
+            // 解析——即动态作用域：该名被调用点的内层同名声明遮蔽时，解释器用的
+            // 就是内层那份单元，与声明点登记的是否同一单元无关（旧实现按
+            // CGVar::cell_id 比对身份，遮蔽即拒编，属过强保守）。
+            // 体按声明点登记的静态表示生成，故放行判据是调用点绑定的存储与读写
+            // 语义字段与捕获登记全等（capture_slot_compatible）——全等时传内层槽
+            // 与传宿主槽在体内所有已生成的解码/写规则下逐位等价；任一不同（类型/
+            // 元素解码/类名/位宽/空位态/写侧守卫/裸值承载）即表示不合，解释器此值
+            // 按调用点声明动态处理，codegen 无从复用同一份体，保守拒编不错编。
             for (const CGFunction::Capture& cap : info->captures) {
                 CGVar* cv = lookup_var(cap.name);
-                if (cv == nullptr || cv->cell_id != cap.cell_id ||
-                    cv->slot == nullptr) {
+                if (cv == nullptr || cv->slot == nullptr ||
+                    !capture_slot_compatible(*cv, cap)) {
                     unsupported("closure variable '" + cap.name +
                                     "' not capturable at this call",
                                 expr.paren().line(), expr.paren().column());
@@ -4644,7 +4652,9 @@ void CodeGenerator::visitFunction(const FunctionStmt& stmt) {
         binding.cls = cap.cls;
         binding.bit_max = cap.bit_max;
         binding.cell_id = cap.cell_id; // 透传宿主单元 id：体内更深嵌套/自递归转发时
-                                        // visitCall 据 id 一致性取本 ptr 再传
+                                        // 本 ptr 仍算「真实可捕获单元」（t141 的
+                                        // cell_id!=0 过滤键）；t192 起调用点改按
+                                        // 名 + 表示全等传槽，id 不再参与判定
         binding.uninit = cap.uninit;   // 宿主的定赋支配状态随捕获转发（t190）：体内读
                                        // 表示同按此二选一（未定赋读 Dyn、定赋读静态位）
         binding.dyn_guard = cap.dyn_guard; // 宿主声明槽的写侧守卫种类随捕获转发（t187/t188）
@@ -5584,7 +5594,7 @@ void CodeGenerator::build_closure_prototype(const FunctionStmt& stmt,
     // 重建原型：原声明参数 LLVM 类型 + 等长尾随 ptr 捕获参数（宿主单元地址）。
     // 此刻第一遍原型无任何调用引用（嵌套体的调用恒在声明语句之后生成），可安全
     // eraseFromParent 换建；体内引用与更深层转发经 visitFunction 的捕获绑定 +
-    // visitCall 的 cell_id 一致性传参闭合。
+    // visitCall 的「调用点按名取槽、表示全等才传」闭合（t141/t192）。
     std::vector<llvm::Type*> llvm_params;
     llvm_params.reserve(info.param_types.size() + captures.size());
     for (CGType t : info.param_types) llvm_params.push_back(llvm_type_of(t));
@@ -5596,6 +5606,19 @@ void CodeGenerator::build_closure_prototype(const FunctionStmt& stmt,
     info.fn = llvm::Function::Create(fn_type, llvm::Function::InternalLinkage,
                                      "collie." + key, module_.get());
     info.captures = std::move(captures);
+}
+
+bool CodeGenerator::capture_slot_compatible(const CGVar& cv,
+                                            const CGFunction::Capture& cap) {
+    // 逐字段对齐体内已生成的解码与写规则：type 定 llvm 槽型与读出降级，elem 定
+    // 数组元素解码，cls 定字段偏移/方法分派类，bit_max 定赋值点范围校验，
+    // uninit 定裸槽读出表示（t190：未支配读 Dyn、支配读静态承载型），
+    // dyn_guard/bare_box/bare_carrier 定写侧守卫与「先转换后打框」一路
+    // （t187/t188/t190）。全等即传内层遮蔽槽与传宿主槽逐位等价，否则拒编。
+    return cv.type == cap.type && cv.elem == cap.elem && cv.cls == cap.cls &&
+           cv.bit_max == cap.bit_max && cv.uninit == cap.uninit &&
+           cv.dyn_guard == cap.dyn_guard && cv.bare_box == cap.bare_box &&
+           cv.bare_carrier == cap.bare_carrier;
 }
 
 void CodeGenerator::collect_classes_in_order(

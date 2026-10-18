@@ -1,0 +1,14 @@
+// s142_reject_closure_shadow_bit_max：遮蔽同名的位宽上限不同（byte × word，t192，S139）
+// 槽同为 i64 但体内写侧的 check_bit_range 按登记上限（255）判定，传给 word 单元
+// 即把宿主上限强加到调用点声明上；解释器按内层 word 声明校验，故维持拒编
+function hostBit() none {
+    byte x = 1;
+    function f() none {
+        print("x", x);
+    }
+    {
+        word x = 2;
+        f();
+    }
+}
+hostBit();

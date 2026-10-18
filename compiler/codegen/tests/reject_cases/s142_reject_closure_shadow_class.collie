@@ -1,0 +1,16 @@
+// s142_reject_closure_shadow_class：遮蔽同名但类名分属两棵继承树（t192，S139）
+// 体内字段偏移/方法分派按声明类 SH2A 布局生成，传另一棵树实例的槽即越界读；
+// 解释器按调用点动态类查字段，直取 B 的 v。类名不同 ⇒ 表示不合，维持拒编
+class SH2A { public integer v = 1; public function vo() integer { return this.v; } }
+class SH2B { public integer v = 2; }
+function hostC() none {
+    SH2A x = new SH2A();
+    function f() none {
+        print("v", x.v);
+    }
+    {
+        SH2B x = new SH2B();
+        f();
+    }
+}
+hostC();

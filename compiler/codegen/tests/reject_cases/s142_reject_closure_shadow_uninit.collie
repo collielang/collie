@@ -1,0 +1,14 @@
+// s142_reject_closure_shadow_uninit：遮蔽同名一侧为无初值裸值槽（t192，S139）
+// 宿主 x 已定赋 ⇒ 体内按静态承载型直读 bits；内层 `integer x;` 整槽是 {tag,bits}
+// 且未定赋 ⇒ 解释器读到空位打印 none。读出表示二选一由 uninit 决定，不可复用同体
+function hostBare() none {
+    integer x = 1;
+    function f() none {
+        print("x", x);
+    }
+    {
+        integer x;
+        f();
+    }
+}
+hostBare();

@@ -177,13 +177,11 @@ private:
         bool bare_box = false;
         // 承载型同时是已定赋时的读出型别（未定赋读恒 Dyn，见 visitIdentifier）
         CGType bare_carrier = CGType::Int;
-        int cell_id = 0;           // 变量单元唯一标识（t141）：闭包按引用捕获的身份键——
-                                   // 每个真实存储槽（形参/局部）创建时分配自增非零值，
-                                   // 捕获项在宿主侧登记此 id，被捕获方在体内以收到的
-                                   // ptr 形参重绑定同一 id；调用点比对 lookup 所得 CGVar
-                                   // 的 cell_id 与捕获登记值，一致才传该槽指针（一致即
-                                   // 同一单元：宿主 alloca、自递归转发 ptr、多层嵌套逐层
-                                   // 转发），不一致即名字被内层局部遮蔽 → 保守拒编不错编。
+        int cell_id = 0;           // 变量单元唯一标识（t141）：「真实可捕获存储槽」标记——
+                                   // 每个形参/局部创建时分配自增非零值，捕获登记与体内
+                                   // 重绑定（收到的 ptr 形参）随绑定透传，使更深嵌套转发
+                                   // 时该名字仍算可捕获单元；t192 起调用点改按「同名绑定 +
+                                   // 表示全等」传槽，此 id 不再参与传参判定。
                                    // 0 = 未分配（全局/函数绑定/元组等不可按单槽捕获者）
         size_t loop_depth = 0;     // 仅 type == Arr 有意义：声明时 loops_.size()（t106）——
                                    // 异型互赋降级仅限同层（循环回边下赋值前生成的
@@ -224,11 +222,13 @@ private:
         std::string ret_cls;            // 仅 ret_type == Obj 有意义（t61）
         long long ret_bit_max = 0;      // byte/word 返回类型范围上限 255/65535，0 即非位类型（t97）
         /// 闭包按引用捕获项（t141）：非空即在签名尾部追加等长 ptr 形参（宿主槽地址），
-        /// 体内以收到的 ptr 重绑定这些名字（cell_id 透传），调用点据 cell_id 一致性传参。
+        /// 体内以收到的 ptr 重绑定这些名字（cell_id 透传），调用点按「同名绑定 +
+        /// 表示全等」传槽（t192）。
         /// 空即无捕获——现有嵌套函数（仅用形参/全局/自递归/兄弟）走原路径零改动。
         struct Capture {
             std::string name;   // 被捕获的外层变量名
-            int cell_id = 0;    // 宿主单元 id（与 CGVar.cell_id 对应，调用点一致性校验键）
+            int cell_id = 0;    // 宿主单元 id（随绑定透传，使体内更深嵌套转发时仍算
+                                // 可捕获单元；t192 起不参与调用点传参判定）
             CGType type = CGType::Int;
             CGType elem = CGType::Int; // 仅 type==Arr 有意义
             std::string cls;           // 仅 type==Obj 有意义
@@ -542,6 +542,16 @@ private:
     /// 类方法体内嵌套不收集捕获（单态化副本各帧槽不同，跨副本 ptr 会悬垂/错元，
     /// 保守维持标识符不可见拒编，同 t104）。元组/TupDyn? 元组槽非单一 ptr 亦跳过
     void build_closure_prototype(const FunctionStmt& stmt, const std::string& key);
+
+    /// @brief 调用点同名绑定能否充当该捕获项的实参槽（t192/S139）：体内代码按
+    /// 声明点登记的静态表示生成，而解释器按调用点环境解析自由名（动态作用域），
+    /// 故被内层同名声明遮蔽时传的是内层那份单元。仅当内层绑定与登记捕获的存储型
+    /// （type/elem/cls/bit_max）与读写语义（uninit 读出表示、dyn_guard/bare_box/
+    /// bare_carrier 写侧规则）逐字段全等时，传其槽才与传宿主槽在全部已生成解码下
+    /// 等价；任一不同即保守拒编不错编（Obj 的 cls 必须同类：异树类名读越界、父类
+    /// 进子类槽后调用点按子类布局读新增字段即错值）。
+    static bool capture_slot_compatible(const CGVar& cv,
+                                        const CGFunction::Capture& cap);
 
     /// @brief 作用域守卫（t130）：构造压栈、析构出栈，配合 scope_stack_ 维护声明作用域；
     /// 进入函数/方法体、if/while/for/do-while 各分支、switch 各 case 体时 RAII 压入
@@ -1011,7 +1021,7 @@ private:
     /// 声明后计数增长即拒编（CGVar.fn_gen_at 对比）
     size_t fn_gen_count_ = 0;
     /// 变量单元 id 自增分配器（t141）：每个形参/局部建槽时取号，供闭包
-    /// 按引用捕获的身份一致性校验（见 CGVar::cell_id）；从 1 起，0 留作未分配
+    /// 标记「真实可捕获存储槽」的自增号（见 CGVar::cell_id）；从 1 起，0 留作未分配
     int next_cell_id_ = 1;
     /// 条件发射区深度（t117）：uninit_snapshot 各调用点配 CondDepthGuard RAII
     /// 自增自减（C++ 栈帧作用域 == 区内发射作用域，区末无用户语句发射）——

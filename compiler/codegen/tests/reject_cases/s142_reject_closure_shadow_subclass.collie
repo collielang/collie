@@ -1,0 +1,17 @@
+// s142_reject_closure_shadow_subclass：遮蔽同名一侧为声明类的后代类（t192，S139）
+// 读侧沿继承链前缀本可解码（子类布局含父类前缀），但体内对捕获名的写/重赋按
+// 声明类 SH3A 校验，调用点单元的声明类是 SH3B——父类实例进子类单元后调用点按
+// 子类布局读新增字段即越界，解释器则按动态类查字段。类名不同 ⇒ 保守拒编不错编
+class SH3A { public integer v = 0; public function vo() integer { return this.v; } }
+class SH3B extends SH3A { public integer w = 1; }
+function hostD() none {
+    SH3A x = new SH3A();
+    function f() none {
+        print("vo", x.vo());
+    }
+    {
+        SH3B x = new SH3B();
+        f();
+    }
+}
+hostD();

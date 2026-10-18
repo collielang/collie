@@ -1,0 +1,14 @@
+// s142_reject_closure_shadow_type_mismatch：调用点遮蔽同名但静态型不同（t192，S139）
+// 体内按声明点登记的 Int 表示生成，调用点内层却是 string 槽（llvm 槽型不同），
+// 传其槽即错读；解释器动态作用域按内层那份直取打印 "s"，故保守拒编不错编
+function hostP() none {
+    integer x = 1;
+    function f() none {
+        print("seen", x);
+    }
+    {
+        string x = "s";
+        f();
+    }
+}
+hostP();

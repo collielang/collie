@@ -1,0 +1,46 @@
+// s142_closure_shadowed_block：闭包捕获实参按调用点同名绑定传槽（t192，S139）
+// 解释器函数调用在调用点环境压新作用域（动态作用域），体内自由名取调用点内层
+// 同名声明那份单元；codegen 旧实现按宿主登记槽身份比对，遮蔽即拒编（原
+// s91_reject_closure_shadowed_capture 锁正文即第一节，现双端同为 2）
+function hostS() integer {
+    integer x = 1;
+    function f() integer {
+        return x;
+    }
+    {
+        integer x = 2;
+        return f();
+    }
+}
+print("a", hostS());
+function hostIF(flag bool) integer {
+    integer x = 1;
+    function f() integer {
+        return x;
+    }
+    if (flag) {
+        integer x = 20;
+        return f();
+    } else {
+        integer x = 30;
+        return f();
+    }
+}
+print("b", hostIF(true));
+print("c", hostIF(false));
+function hostNest() none {
+    integer x = 1;
+    function f() integer {
+        return x;
+    }
+    {
+        integer x = 2;
+        {
+            integer x = 3;
+            print("d", f());
+        }
+        print("e", f());
+    }
+    print("f", f());
+}
+hostNest();

@@ -306,7 +306,14 @@ if(COLLIE_ENABLE_LLVM)
             s141_arity_mixed_return_slots
             s141_arity_arg_order_regions
             s141_arity_switch_match_tostring
-            s141_arity_formal_kinds)
+            s141_arity_formal_kinds
+            s142_closure_shadowed_block
+            s142_closure_shadowed_loop
+            s142_closure_shadowed_switch
+            s142_closure_shadowed_write
+            s142_closure_shadowed_forward
+            s142_closure_shadowed_dyn_slots
+            s142_closure_shadowed_obj_same_class)
         add_test(NAME codegen_diff_${_case}
             COMMAND ${CMAKE_COMMAND}
                 -DCOLLIEC=$<TARGET_FILE:colliec>
@@ -319,7 +326,7 @@ if(COLLIE_ENABLE_LLVM)
 
     # 拒编门禁（t136 引入）：拒编面用例须 colliec rc=1 且 stderr 含
     # "not yet supported"（保守拒编不错编面的回归锁，禁止降差分用例迁就测试）
-    foreach(_rej s91_reject_closure_tuple_capture s91_reject_closure_method_capture s91_reject_closure_shadowed_capture
+    foreach(_rej s91_reject_closure_tuple_capture s91_reject_closure_method_capture
             s97_reject_dyn_to_homog_array_slot
             s115_reject_dyn_array_slot_downgrade_in_loop
             s117_reject_arr_elem_to_homog_domain
@@ -327,7 +334,13 @@ if(COLLIE_ENABLE_LLVM)
             s140_reject_bare_dyn_to_homog_array_slot
             s125_reject_none_bit_homog_array
             s129_reject_dyn_to_tuple_reassign
-            s141_reject_all_arms_arity_mismatch)
+            s141_reject_all_arms_arity_mismatch
+            s142_reject_closure_shadow_type_mismatch
+            s142_reject_closure_shadow_bit_max
+            s142_reject_closure_shadow_uninit
+            s142_reject_closure_shadow_arr_elem
+            s142_reject_closure_shadow_class
+            s142_reject_closure_shadow_subclass)
         add_test(NAME codegen_reject_${_rej}
             COMMAND ${CMAKE_COMMAND}
                 -DCOLLIEC=$<TARGET_FILE:colliec>

@@ -1,0 +1,33 @@
+// s142_closure_shadowed_write：体内写捕获名改的是调用点那份单元（t192，S139）
+// 解释器动态作用域下写落在调用点内层同名单元，宿主的 Outer 不受影响
+function hostW() none {
+    integer Outer = 1;
+    integer x = 1;
+    function f() none {
+        x = x + 10;
+    }
+    {
+        integer x = 2;
+        f();
+        print("a", x);
+    }
+    print("b", x);
+    f();
+    print("c", x);
+}
+hostW();
+function hostW2() none {
+    string s = "host";
+    function f() none {
+        s = s + "!";
+        print("d", s);
+    }
+    {
+        string s = "inner";
+        f();
+        f();
+        print("e", s);
+    }
+    print("f", s);
+}
+hostW2();
