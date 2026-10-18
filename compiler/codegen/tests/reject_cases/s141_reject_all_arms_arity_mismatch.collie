@@ -1,0 +1,11 @@
+// s141_reject_all_arms_arity_mismatch：各臂元数均与调用点不符（t191 范围外）
+// 命中哪个臂由运行期类 id 决定，但无论命中哪个臂解释器都运行期报错，
+// 属静态可判错误面 → 维持拒编不错编
+class Q0 {
+    public function m(x integer) string { return "q0"; }
+}
+class Q1 {
+    public function m(x integer, y integer) string { return "q1"; }
+}
+object a = new Q0();
+print("1", a.m());

@@ -299,7 +299,14 @@ if(COLLIE_ENABLE_LLVM)
             s140_bare_uninit_region_paths
             s140_bare_uninit_dyn_compare_switch
             s140_bare_uninit_write_coercions
-            s140_bare_uninit_closure_capture)
+            s140_bare_uninit_closure_capture
+            s141_arity_across_arms
+            s141_arity_ladder_dyn_receiver
+            s141_arity_inherited_upcast
+            s141_arity_mixed_return_slots
+            s141_arity_arg_order_regions
+            s141_arity_switch_match_tostring
+            s141_arity_formal_kinds)
         add_test(NAME codegen_diff_${_case}
             COMMAND ${CMAKE_COMMAND}
                 -DCOLLIEC=$<TARGET_FILE:colliec>
@@ -320,7 +327,7 @@ if(COLLIE_ENABLE_LLVM)
             s140_reject_bare_dyn_to_homog_array_slot
             s125_reject_none_bit_homog_array
             s129_reject_dyn_to_tuple_reassign
-            s133_reject_arity_across_arms)
+            s141_reject_all_arms_arity_mismatch)
         add_test(NAME codegen_reject_${_rej}
             COMMAND ${CMAKE_COMMAND}
                 -DCOLLIEC=$<TARGET_FILE:colliec>

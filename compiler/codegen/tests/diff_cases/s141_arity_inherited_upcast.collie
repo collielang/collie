@@ -1,0 +1,20 @@
+// s141_arity_inherited_upcast：继承树上的元数差异臂与静态 cls 上转接收者
+// （t191，S138）——静态类方法元数与调用点不符时，命中子类覆写臂可正常调用；
+// 孙类未覆写则继承父类臂（1 元）
+class P13 {
+    public function m() string { return "p0"; }
+}
+class Ch13 extends P13 {
+    public function m(k integer) string { return "ch1"; }
+}
+class GCh13 extends Ch13 {
+    public function hi() string { return "hi"; }
+}
+object g = new GCh13();
+print("1", g.m(3));
+object c = new Ch13();
+print("2", c.m(4));
+object p = new P13();
+print("3", p.m());
+P13 up = new Ch13();
+print("4", up.m(5));

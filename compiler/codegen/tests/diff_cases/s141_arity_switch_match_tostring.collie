@@ -1,0 +1,32 @@
+// s141_arity_switch_match_tostring：元数差异臂结果的比较/匹配消费与 toString 共存
+// （t191，S138）——相符臂返回值合流为动态承载值后走既有 switch/`==?` 分派，
+// 未定义 toString 的臂仍按运行期 tag 落内建兜底（消息与解释器同）
+class Sw1 {
+    public function k() integer { return 1; }
+}
+class Sw2 {
+    public function k(x integer) string { return "s"; }
+}
+class T0 {
+    public function tw() string { return "T0"; }
+}
+class T1 {
+    public function tw(k integer) string { return "T1"; }
+    public function toString() string { return "T1str"; }
+}
+object a = new Sw1();
+object b = new Sw2();
+switch (a.k()) {
+    1 { print("1 hit"); }
+    default { print("1 miss"); }
+}
+string t = a.k() ==? 1: "yes", "no";
+print("2", t);
+print("3", b.k(2));
+print("4", b.k(2) ==? "s": "yes", "no");
+object c = new T0();
+object d = new T1();
+print("5", c.toString());
+print("6", d.toString());
+print("7", c.tw());
+print("8", d.tw(1));

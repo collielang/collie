@@ -1,0 +1,25 @@
+// s141_arity_ladder_dyn_receiver：元数阶梯 0/1/2 与异质数组的 Dyn 接收者
+// （t191，S138）——臂内按该臂形参个数逐一次数对齐，接收者来自 kind 7
+// 数组位（tag 5 实例位）时同样按类 id 分派
+class Z0 {
+    public function g() string { return "z0"; }
+}
+class Z1 {
+    public function g(x integer) string { return "z1-"; }
+}
+class Z2 {
+    public function g(x integer, y integer) string { return "z2-"; }
+}
+array bag = [new Z0(), new Z1(), new Z2()];
+object a = new Z0();
+object b = new Z1();
+object c = new Z2();
+print("1", a.g());
+print("2", b.g(7));
+print("3", c.g(7, 8));
+object e = bag[0];
+print("4", e.g());
+object f = bag[1];
+print("5", f.g(9));
+object h = bag[2];
+print("6", h.g(1, 2));

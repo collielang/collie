@@ -1,0 +1,16 @@
+// s141_arity_across_arms：跨类同名方法各臂元数不同（t191，S138）
+// 解释器对 object 接收者的方法元数只在运行期校验（call_class_method），
+// 命中哪个臂由运行期类 id 决定；元数相符的臂正常调用、不符的臂落运行期陷阱。
+// 本用例只调用命中臂元数相符的一侧（原 s133 拒编锁正文为第一节）
+class AR1 {
+    public function f() string { return "one"; }
+}
+class AR2 {
+    public function f(x integer) string { return "two "; }
+    public function f2() string { return "t2"; }
+}
+object a = new AR1();
+object b = new AR2();
+print("1", a.f());
+print("2", b.f(5));
+print("3", b.f2());

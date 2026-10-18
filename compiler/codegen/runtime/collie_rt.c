@@ -149,6 +149,13 @@
  *   void collie_rt_trap_undefined_property(const char* name);
  *     // 消息核心对齐解释器 "Undefined property 'X' on object"（同上）
  *
+ * 方法元数陷阱（t191）：跨类同名方法各臂元数不同，命中哪个臂由运行期类 id
+ * 决定，元数相符的臂正常调用、不符的臂报错退出（解释器 call_class_method
+ * 同为运行期校验）：
+ *   void collie_rt_trap_method_arity(const char* name, long long expected,
+ *                                    long long got);
+ *     // 消息核心对齐解释器 "f() expects N argument(s), got M"（stderr + exit(1)）
+ *
  * 动态承载值进类型化槽的类型陷阱（t147）：kind 7 数组元素/object 动态槽
  * 读出的 {tag,bits} 存进 integer/decimal/number/bool/tribool/string 槽时，
  * tag 与目标类型不符即报错退出（解释器 coerce_to_declared 同为运行期报错）：
@@ -835,6 +842,16 @@ void collie_rt_trap_undefined_method(const char* name) {
  * 本身（实例无此字段）时解释器报 RuntimeError，编译产物同消息报错退出 */
 void collie_rt_trap_undefined_property(const char* name) {
     fprintf(stderr, "runtime error: Undefined property '%s' on object\n", name);
+    exit(1);
+}
+
+/* 跨类同名方法各臂元数不同的分派陷阱（t191）：命中该类由运行期类 id 决定，
+ * 实参元数与该臂形参数不符时报错退出，消息对齐解释器 call_class_method 的
+ * "<name>() expects N argument(s), got M" */
+void collie_rt_trap_method_arity(const char* name, long long expected,
+                                 long long got) {
+    fprintf(stderr, "runtime error: %s() expects %lld argument(s), got %lld\n",
+            name, expected, got);
     exit(1);
 }
 

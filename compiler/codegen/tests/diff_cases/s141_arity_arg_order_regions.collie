@@ -1,0 +1,43 @@
+// s141_arity_arg_order_regions：实参只求值一次 + 逐臂拆槽 + 控制流区域
+// （t191，S138）——实参打印顺序与解释器同序（打框在分派之前），相符臂按
+// 该臂形参类型运行期还原（integer → number 形参加宽），循环/三目/函数形参
+// 区域同样分派
+function side(k integer) integer {
+    print("side", k);
+    return k;
+}
+class W0 {
+    public function w() string { return "w0"; }
+}
+class W1 {
+    public function w(a integer, b integer) string { return "w2-"; }
+}
+class Num1 {
+    public function q(x number) string { return "q-"; }
+}
+class Num2 {
+    public function q() string { return "q0"; }
+}
+object a = new W0();
+object b = new W1();
+print("1", b.w(side(1), side(2)));
+print("2", a.w());
+for (integer i = 0; i < 2; i = i + 1) {
+    print("3", a.w());
+    print("4", b.w(i, i + 1));
+}
+object n = new Num1();
+object m = new Num2();
+print("5", n.q(3));
+print("6", m.q());
+bool flag = true;
+object s = flag ? a : b;
+print("7", s.w());
+function pick(which bool) object {
+    if (which) {
+        return m;
+    }
+    return n;
+}
+print("8", pick(true).q());
+print("9", pick(false).q(7));

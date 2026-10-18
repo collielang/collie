@@ -1,0 +1,37 @@
+// s141_arity_mixed_return_slots：元数差异臂的返回值合流与消费面（t191，S138）
+// 相符臂按各自声明类型打框后合流为动态承载值，none 臂落 tag 10 空位、
+// Tuple 臂落 tag 8，下游走既有运行期 tag 分派消费
+class V0 {
+    public function v() none { print("vnone"); }
+}
+class V1 {
+    public function v(k integer) string { return "vstr"; }
+}
+class Tp1 {
+    public function m() Tuple { return (1, 2); }
+}
+class Tp2 {
+    public function m(k integer) string { return "tp2"; }
+}
+class Rn1 {
+    public function n() integer { return 1; }
+}
+class Rn2 {
+    public function n(x number) string { return "num "; }
+}
+object a = new V0();
+object b = new V1();
+object r = a.v();
+print("1", r);
+print("2", b.v(9));
+object t = new Tp1();
+object u = new Tp2();
+print("3", t.m());
+print("4", u.m(0));
+Tuple tp = t.m();
+print("5", tp[0]);
+object i = new Rn1();
+object j = new Rn2();
+print("6", i.n());
+print("7", j.n(3));
+print("8", j.n(4.5));

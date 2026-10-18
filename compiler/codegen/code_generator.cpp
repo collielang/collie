@@ -472,6 +472,14 @@ void CodeGenerator::generate(const std::vector<std::unique_ptr<Stmt>>& statement
     rt_trap_undefined_property_ = module_->getOrInsertFunction(
         "collie_rt_trap_undefined_property",
         llvm::FunctionType::get(builder_.getVoidTy(), {ptr_ty}, false));
+    // collie_rt 方法元数陷阱声明（t191）：跨类同名方法各臂元数不同，命中臂由
+    // 运行期类 id 决定，元数与该臂形参数不符时报错退出，消息对齐解释器
+    // call_class_method 的 "<name>() expects N argument(s), got M"
+    rt_trap_method_arity_ = module_->getOrInsertFunction(
+        "collie_rt_trap_method_arity",
+        llvm::FunctionType::get(builder_.getVoidTy(),
+                               {ptr_ty, builder_.getInt64Ty(), builder_.getInt64Ty()},
+                               false));
     // collie_rt 动态承载值进类型化槽的类型陷阱声明（t147）：Dyn 值 tag 与槽
     // 类型不匹配时报错退出，消息对齐解释器 "Type mismatch: cannot assign
     // <kind> to '<type>' variable"
@@ -2848,17 +2856,14 @@ void CodeGenerator::visitMethodCall(const MethodCallExpr& expr) {
         }
         const CGMethod& dm = defs[0]->instances.at(defs[0]->dispatch.at(name));
         const auto& arguments = expr.arguments();
-        if (arguments.size() != dm.param_types.size()) {
-            // 解释器运行期报错；codegen 静态可判，拒编不错编（同命中路径）
-            unsupported("method arity mismatch for '" + name + "'", line, column);
-        }
         std::sort(defs.begin(), defs.end(),
                   [](const CGClass* a, const CGClass* b) {
                       return a->id < b->id;
                   });
         if (!signatures_consistent(defs, name, dm)) {
             // 各定义者签名不一致（t183，S130）：object 面跨树同名异签无法静态
-            // 排除，改逐臂按各自签名动态拆槽、返回值合流为 Dyn
+            // 排除，改逐臂按各自签名动态拆槽、返回值合流为 Dyn；元数差异臂内落
+            // 运行期陷阱（t191，S138）
             std::vector<CGValue> evaluated;
             evaluated.reserve(arguments.size());
             for (const auto& arg : arguments) {
@@ -2872,6 +2877,11 @@ void CodeGenerator::visitMethodCall(const MethodCallExpr& expr) {
             emit_mismatched_dispatch(defs, name, object.value, evaluated, clsid,
                                      dyn_tag, dyn_bits, line, column);
             return;
+        }
+        if (arguments.size() != dm.param_types.size()) {
+            // 签名一致 ⇒ 各臂元数全等，与调用点不符即静态可判：
+            // 解释器运行期报错；codegen 拒编不错编（同命中路径）
+            unsupported("method arity mismatch for '" + name + "'", line, column);
         }
         std::vector<llvm::Value*> args{object.value};
         for (size_t i = 0; i < arguments.size(); ++i) {
@@ -2951,10 +2961,6 @@ void CodeGenerator::visitMethodCall(const MethodCallExpr& expr) {
         if (dit != cls.dispatch.end()) {
             const CGMethod& info = cls.instances.at(dit->second);
             const auto& arguments = expr.arguments();
-            if (arguments.size() != info.param_types.size()) {
-                // 解释器运行期报错；codegen 静态可判，拒编不错编
-                unsupported("method arity mismatch for '" + name + "'", line, column);
-            }
             // 同树定义者收集（t86/t103）：downcast 放行后动态类可为整棵
             // 继承树上任意类（旁支可经共同祖先中转写入槽），case 只挂
             // 树内定义了该方法的类；按类 id 排序保证 case 生成顺序确定
@@ -2976,7 +2982,8 @@ void CodeGenerator::visitMethodCall(const MethodCallExpr& expr) {
                       });
             if (!lone_tree && !signatures_consistent(defs, name, info)) {
                 // 覆写者签名与静态类不一致（t183，S130）：统一 PHI 无法承载
-                // 不同签名，改逐臂按各自签名动态拆槽、返回值合流为 Dyn
+                // 不同签名，改逐臂按各自签名动态拆槽、返回值合流为 Dyn；元数差异
+                // 臂内落运行期陷阱（t191，S138）
                 std::vector<CGValue> evaluated;
                 evaluated.reserve(arguments.size());
                 for (const auto& arg : arguments) {
@@ -2987,6 +2994,11 @@ void CodeGenerator::visitMethodCall(const MethodCallExpr& expr) {
                 emit_mismatched_dispatch(defs, name, object.value, evaluated,
                                          clsid, nullptr, nullptr, line, column);
                 return;
+            }
+            if (arguments.size() != info.param_types.size()) {
+                // 各臂元数全等，与调用点不符即静态可判：
+                // 解释器运行期报错；codegen 拒编不错编
+                unsupported("method arity mismatch for '" + name + "'", line, column);
             }
             std::vector<llvm::Value*> args{object.value};
             for (size_t i = 0; i < arguments.size(); ++i) {
@@ -3084,17 +3096,14 @@ void CodeGenerator::visitMethodCall(const MethodCallExpr& expr) {
         }
         const CGMethod& dm = defs[0]->instances.at(defs[0]->dispatch.at(name));
         const auto& arguments = expr.arguments();
-        if (arguments.size() != dm.param_types.size()) {
-            // 解释器运行期报错；codegen 静态可判，拒编不错编（同命中路径）
-            unsupported("method arity mismatch for '" + name + "'", line, column);
-        }
         std::sort(defs.begin(), defs.end(),
                   [](const CGClass* a, const CGClass* b) {
                       return a->id < b->id;
                   });
         if (!signatures_consistent(defs, name, dm)) {
             // 树内各定义者签名不一致（t183，S130）：静态类本身未定义该方法，
-            // 命中哪个继承者由运行期类 id 决定，改逐臂动态拆槽、合流为 Dyn
+            // 命中哪个继承者由运行期类 id 决定，改逐臂动态拆槽、合流为 Dyn；
+            // 元数差异臂内落运行期陷阱（t191，S138）
             std::vector<CGValue> evaluated;
             evaluated.reserve(arguments.size());
             for (const auto& arg : arguments) {
@@ -3105,6 +3114,11 @@ void CodeGenerator::visitMethodCall(const MethodCallExpr& expr) {
             emit_mismatched_dispatch(defs, name, object.value, evaluated, clsid,
                                      nullptr, nullptr, line, column);
             return;
+        }
+        if (arguments.size() != dm.param_types.size()) {
+            // 各臂元数全等，与调用点不符即静态可判：
+            // 解释器运行期报错；codegen 拒编不错编（同命中路径）
+            unsupported("method arity mismatch for '" + name + "'", line, column);
         }
         std::vector<llvm::Value*> args{object.value};
         for (size_t i = 0; i < arguments.size(); ++i) {
@@ -5066,14 +5080,20 @@ void CodeGenerator::emit_mismatched_dispatch(
     // 静态 cls 覆写、静态 cls 继承）一律拒编，因为统一 PHI 无法承载不同签名。
     // 解释器按动态命中方法各自校验实参与返回值，所以正确形态是逐臂拆槽：
     // 实参只求值一次并打框（与解释器同序，且 tuple/数组等需堆物化的类型不重复
-    // 物化），臂内按该臂形参类型经 coerce_call_arg 的 Dyn 源分支运行期还原
+    // 物化），臂内按该臂形参类型经 coerce_call_arg 的 Dyn 源分支运行期还原。
+    // 各臂元数可以不同（t191，S138）：命中哪个臂由运行期类 id 决定，元数相符的
+    // 臂正常调用，不符的臂落运行期元数陷阱（解释器 call_class_method 同为运行期
+    // 校验）；全体臂都不符时静态可判，维持拒编不错编
+    bool any_arm_matches = false;
     for (const CGClass* sub : defs) {
         const CGMethod& m = sub->instances.at(sub->dispatch.at(name));
-        if (m.param_types.size() != arguments.size()) {
-            // 各臂元数不同 → 命中哪个臂运行期才定，实参无从静态对齐，拒编不错编
-            //（解释器对元数不符同为运行期报错）
-            unsupported("method arity mismatch for '" + name + "'", line, column);
+        if (m.param_types.size() == arguments.size()) {
+            any_arm_matches = true;
+            break;
         }
+    }
+    if (!any_arm_matches) {
+        unsupported("method arity mismatch for '" + name + "'", line, column);
     }
     std::vector<llvm::Value*> boxed;
     boxed.reserve(arguments.size());
@@ -5093,6 +5113,19 @@ void CodeGenerator::emit_mismatched_dispatch(
             context_, "dispatch." + std::string(sub->stmt->name().lexeme()), fn);
         sw->addCase(builder_.getInt64(sub->id), bb);
         builder_.SetInsertPoint(bb);
+        if (m.param_types.size() != arguments.size()) {
+            // 该臂元数与调用点不符：解释器命中该臂才报错，故按运行期类 id 分派后
+            // 陷阱，消息复刻 call_class_method 的 "<name>() expects N argument(s),
+            // got M"（两个计数在本臂静态可定）
+            builder_.CreateCall(rt_trap_method_arity_,
+                                {builder_.CreateGlobalString(name),
+                                 builder_.getInt64(
+                                     static_cast<uint64_t>(m.param_types.size())),
+                                 builder_.getInt64(
+                                     static_cast<uint64_t>(arguments.size()))});
+            builder_.CreateUnreachable();
+            continue;
+        }
         std::vector<llvm::Value*> args{receiver};
         for (size_t i = 0; i < arguments.size(); ++i) {
             args.push_back(coerce_call_arg({boxed[i], CGType::Dyn},

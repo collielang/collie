@@ -1,0 +1,32 @@
+// s141_arity_formal_kinds：相符臂形参为数组／类名／object 时的逐臂拆槽（t191，S138）
+// 实参打框为 {tag,bits} 后由该臂形参类型的既有 Dyn 源守卫还原：array 形参要
+// is_array、类名形参要 tag 5 且类 id 属声明类或其后代、object 形参不校验
+class Kid {
+    public integer v = 7;
+    public function val() integer { return this.v; }
+}
+class Sub extends Kid {
+    public integer v = 9;
+}
+class F0 {
+    public function take(a array) string { return "arr "; }
+    public function take2(k Kid) string { return "kid "; }
+    public function take3(o object) string { return "obj "; }
+}
+class F1 {
+    public function take() string { return "none-"; }
+    public function take2() string { return "none2-"; }
+    public function take3() string { return "none3-"; }
+}
+object x = new F0();
+object y = new F1();
+print("1", x.take([1, 2, 3]));
+print("2", y.take());
+print("3", x.take2(new Kid()));
+print("4", x.take2(new Sub()));
+print("5", y.take2());
+print("6", x.take3(new Kid()));
+print("7", x.take3(42));
+print("8", y.take3());
+object k = new Kid();
+print("9", k.val());

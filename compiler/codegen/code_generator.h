@@ -882,6 +882,7 @@ private:
     /// 后代类有，upcast 分派 default 臂（动态类即静态类本身）报错退出，
     /// 消息对齐解释器 "Undefined method/property 'X' on object"
     llvm::FunctionCallee rt_trap_undefined_method_;    // void(ptr name)
+    llvm::FunctionCallee rt_trap_method_arity_;        // void(ptr name, i64, i64)
     llvm::FunctionCallee rt_trap_undefined_property_;  // void(ptr name)
     /// collie_rt 动态承载值进类型化槽的类型陷阱（t147）：Dyn 值 tag 不在目标
     /// 槽接受表内时报错退出，消息对齐解释器 "Type mismatch: cannot assign
