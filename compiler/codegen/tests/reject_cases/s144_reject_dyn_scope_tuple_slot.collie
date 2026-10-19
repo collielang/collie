@@ -1,0 +1,7 @@
+// s144_reject_dyn_scope_tuple_slot：tuple 全局被同名 tuple 遮蔽（解构槽组无单槽）（t194，S141）
+Tuple g = (a: 1, b: 2);
+function show() none { print("show", g); }
+{
+    Tuple g = (a: 7, b: 8);
+    show();
+}

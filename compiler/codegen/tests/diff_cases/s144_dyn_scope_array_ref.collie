@@ -1,0 +1,15 @@
+// s144_dyn_scope_array_ref：数组位接管的引用语义（体内改元素/整体重赋）（t194，S141）
+array g = [1, 2];
+function mutate() none { g[0] = 9; }
+function reassign() none { g = [7, 8]; }
+print("t0", g);
+{
+    array g = [3, 4];
+    mutate();
+    print("m", g);
+    reassign();
+    print("r", g);
+}
+print("top", g);
+mutate();
+print("top after", g);

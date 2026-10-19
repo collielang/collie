@@ -1,0 +1,17 @@
+// s144_dyn_scope_transitive：被调体再调第三函数、多层遮蔽嵌套接管（t194，S141）
+integer g = 1;
+function inner() none { print("inner", g); }
+function outer() none { inner(); g = 100; inner(); }
+{ integer g = 7; outer(); print("local", g); }
+print("top", g);
+inner();
+integer n = 3;
+function level2() none { print("level2", g); g = g * 2; }
+function level1() none {
+    print("level1", g);
+    { integer g2 = 0; print("g2", g2); }
+    { integer g = 20; level2(); print("inner level", g); }
+    print("level1 after", g);
+}
+{ integer g = 9; level1(); print("outer level", g); }
+print("end", g, n);

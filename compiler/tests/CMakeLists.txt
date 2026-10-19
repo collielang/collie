@@ -140,6 +140,7 @@ if(COLLIE_ENABLE_LLVM)
             s111_obj_param_scalar_carry s111_obj_param_length s111_obj_param_index
             s111_obj_param_array_carry s111_obj_param_instance_carry
             s111_obj_param_reassign_capture s111_obj_method_signature
+            s111_obj_return_carry
             s112_object_field_scalar_init s112_object_field_array_bit
             s112_object_field_instance_bit s112_object_field_inherit_tree
             s112_object_field_reassign_capture s112_object_field_methods
@@ -314,7 +315,12 @@ if(COLLIE_ENABLE_LLVM)
             s142_closure_shadowed_forward
             s142_closure_shadowed_dyn_slots
             s142_closure_shadowed_obj_same_class
-            s143_dyn_scope_allowed_shapes)
+            s143_dyn_scope_allowed_shapes
+            s144_dyn_scope_read s144_dyn_scope_write s144_dyn_scope_param_slot
+            s144_dyn_scope_nested_fn s144_dyn_scope_transitive s144_dyn_scope_array_ref
+            s144_dyn_scope_instance_ref s144_dyn_scope_loop_recursion
+            s144_dyn_scope_method_frame s144_dyn_scope_decl_order
+            s144_dyn_scope_object_slot)
         add_test(NAME codegen_diff_${_case}
             COMMAND ${CMAKE_COMMAND}
                 -DCOLLIEC=$<TARGET_FILE:colliec>
@@ -342,16 +348,19 @@ if(COLLIE_ENABLE_LLVM)
             s142_reject_closure_shadow_arr_elem
             s142_reject_closure_shadow_class
             s142_reject_closure_shadow_subclass
-            s143_reject_dyn_scope_global_read
-            s143_reject_dyn_scope_global_write
-            s143_reject_dyn_scope_param_shadow
-            s143_reject_dyn_scope_nested_fn_read
             s143_reject_dyn_scope_method_read
             s143_reject_dyn_scope_ctor_read
             s143_reject_dyn_scope_dispatch_arm
             s143_reject_dyn_scope_base_call
             s143_reject_dyn_scope_callee_name
-            s143_reject_nonfunction_binding_call)
+            s143_reject_nonfunction_binding_call
+            s144_reject_dyn_scope_type_mismatch
+            s144_reject_dyn_scope_num_widen
+            s144_reject_dyn_scope_object_vs_typed
+            s144_reject_dyn_scope_tuple_slot
+            s144_reject_dyn_scope_array_elem
+            s144_reject_dyn_scope_partial_wrap
+            s144_reject_dyn_scope_obj_cls)
         add_test(NAME codegen_reject_${_rej}
             COMMAND ${CMAKE_COMMAND}
                 -DCOLLIEC=$<TARGET_FILE:colliec>

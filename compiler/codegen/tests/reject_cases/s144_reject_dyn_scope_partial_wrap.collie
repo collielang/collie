@@ -1,0 +1,12 @@
+// s144_reject_dyn_scope_partial_wrap：同名可接管、异名表示不合的混合调用点（t194，S141）
+integer a = 1;
+integer b = 2;
+function pair() none { print("pair", a, b); a = a + 100; }
+print("t0", a, b);
+{
+    integer a = 7;
+    string b = "x";
+    pair();
+    print("local", a, b);
+}
+print("top", a, b);

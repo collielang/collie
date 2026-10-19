@@ -1,0 +1,15 @@
+// s144_dyn_scope_object_slot：object 动态槽接管的读写与落点（t194，S141）
+object g = 1;
+function show() none { print("show", g); g = "s"; }
+print("t0", g);
+{
+    object g = 20;
+    show();
+    print("local", g, g.length);
+}
+print("top", g);
+object keep = g;
+{
+    object g = keep;
+    print("same", g, keep);
+}

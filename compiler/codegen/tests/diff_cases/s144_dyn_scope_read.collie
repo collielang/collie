@@ -1,0 +1,13 @@
+// s144_dyn_scope_read：被调体读全局、调用点块内同名遮蔽的接管（t194，S141）
+// 退役 s143_reject_dyn_scope_global_read：原拒编程序现 colliec rc=0 且双端 stdout 逐字节一致（调用点接管）。
+integer g = 1;
+function show() none { print("in", g); }
+print("a", g);
+show();
+{
+    integer g = 2;
+    show();
+    print("local", g);
+}
+show();
+print("b", g);

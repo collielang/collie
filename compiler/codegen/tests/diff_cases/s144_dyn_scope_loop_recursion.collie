@@ -1,0 +1,19 @@
+// s144_dyn_scope_loop_recursion：循环内调用点与自递归调用点的接管（t194，S141）
+integer g = 1;
+integer acc = 0;
+function bump() none { g = g + 1; acc = acc + 10; }
+for (integer g = 0; g < 3; g = g + 1) {
+    bump();
+}
+print("loop", g, acc);
+function rec(n integer) none {
+    print("rec", g);
+    if (n > 0) {
+        {
+            integer g = 9;
+            rec(n - 1);
+        }
+    }
+}
+rec(2);
+print("top", g);

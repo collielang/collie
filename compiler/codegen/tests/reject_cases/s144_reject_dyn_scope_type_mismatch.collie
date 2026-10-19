@@ -1,0 +1,7 @@
+// s144_reject_dyn_scope_type_mismatch：遮蔽绑定与被调体全局名类型不同（t194，S141）
+integer g = 1;
+function show() none { print("in", g); }
+{
+    string g = "s";
+    show();
+}

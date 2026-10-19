@@ -1,0 +1,27 @@
+// s144_dyn_scope_nested_fn：嵌套函数同时有捕获与全局读、调用点遮蔽（t194，S141）
+// 退役 s143_reject_dyn_scope_nested_fn_read：原拒编程序现 colliec rc=0 且双端 stdout 逐字节一致（调用点接管）。
+integer g = 1;
+function outer() none {
+    function inner() none { print("read", g); }
+    inner();
+    {
+        integer g = 7;
+        inner();
+        print("block", g);
+    }
+    inner();
+}
+outer();
+print("top", g);
+function host() none {
+    integer x = 5;
+    function nested() none { print("nested", g, x); x = x + 1; }
+    {
+        integer g = 7;
+        nested();
+        print("x", x, "g", g);
+    }
+    nested();
+    print("host g", g);
+}
+host();

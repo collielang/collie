@@ -569,6 +569,11 @@ private:
     static bool capture_slot_compatible(const CGVar& cv,
                                         const CGFunction::Capture& cap);
 
+    /// @brief 两份变量绑定的存储与读写语义是否全等（t194/S141，字段清单与
+    /// capture_slot_compatible 同源）：全等即同一份体代码在两个槽上逐位等价，
+    /// 遮蔽接管的双向搬运无须任何转换
+    static bool slot_rep_equal(const CGVar& a, const CGVar& b);
+
     /// @brief 体内全局层解析登记（t193/S140）：当前正在生成函数/方法体且本次
     /// 名字解析命中 scopes_[0]（全局层）时记入 CGFunction::outer_reads（按名去重），
     /// 并记下该绑定的身份 var_identity。layer 为 lookup_var 报告的命中层，-1 未命中、
@@ -581,11 +586,35 @@ private:
     /// 二者皆无即 tuple 解构槽组下标。同一份代码在两端取到同一值当且仅当身份相同。
     static std::string var_identity(const CGVar& v);
 
-    /// @brief 调用点登记（t193/S140）：嵌套调用点（scopes_.size() > 1，即在函数/
-    /// 方法体内或顶层块内）记下「调用点链上逐名最内层绑定的身份」快照与被调记录指针，
-    /// 交生成收尾交叉判定。顶层直调的链只有全局层，两端同序解析，无需登记。
-    void note_dyn_call_site(const CGFunction& callee, const std::string& callee_name,
-                            size_t line, size_t column);
+    /// @brief 调用点遮蔽接管的一次搬运（t194/S141）：全局槽与被调用点最内层同名
+    /// 槽的地址及二者共同的 LLVM 槽型（表示全等故同型），stash 为调用帧里的备份位
+    struct DynShadowCell {
+        llvm::Value* global_slot = nullptr;
+        llvm::Value* local_slot = nullptr;
+        llvm::Type* ty = nullptr;
+        llvm::Value* stash = nullptr; // enter 时建 entry alloca
+    };
+
+    /// @brief 调用点登记（t193/S140 拒编判定 + t194/S141 遮蔽接管）：嵌套调用点
+    /// （scopes_.size() > 1，即在函数/方法体内或顶层块内）记下「调用点链上逐名最内层
+    /// 绑定的身份」快照与被调记录指针，交生成收尾交叉判定。顶层直调的链只有全局层，
+    /// 两端同序解析，无需登记。
+    /// allow_wrap（t194）为真的调用点（当前仅函数直调）对「被调体确经全局层
+    /// 解析 + 调用点最内层同名绑定与之表示全等 + 该名不在被调捕获表」的每个名字返回
+    /// 一对搬运单元，调用方据此在 CreateCall 前后做 callee-save/caller-restore；
+    /// 不满足者仍由收尾判定拒编。接管按名进行：被调体此刻尚未生成完毕（自递归/体内
+    /// 前向调用）也按已知集接管，体后续才第一次记到的冲突名不在放行集里，照旧拒编。
+    std::vector<DynShadowCell> note_dyn_call_site(const CGFunction& callee,
+                                                  const std::string& callee_name,
+                                                  size_t line, size_t column,
+                                                  bool allow_wrap);
+
+    /// @brief 遮蔽接管的前/后半（t194/S141）：解释器动态作用域下被调体读到/写到的
+    /// 是调用点那份绑定，产物按声明点静态解析只认全局槽，故在调用前把全局槽暂存、
+    /// 写入调用点绑定值，调用后把全局槽（被调体可能已改写）回写进调用点绑定、再还原
+    /// 全局槽——动态期（extent）内其它被调体经同一全局槽自然取到遮蔽值（传递性免费）。
+    void enter_dyn_scope_shadow(std::vector<DynShadowCell>& cells);
+    void exit_dyn_scope_shadow(const std::vector<DynShadowCell>& cells);
 
     /// @brief 动态作用域遮蔽守卫的收尾判定（t193/S140）：全部体生成完毕后，
     /// 逐登记项比对「被调体的全局层引用」与该调用点同名最内层绑定的身份，身份不同即
@@ -1074,6 +1103,7 @@ private:
         const CGFunction* callee = nullptr;
         std::string callee_name;
         std::vector<std::pair<std::string, std::string>> shadowed; // 名→最内层绑定身份，按名升序
+        std::vector<std::string> wrapped; // 已做遮蔽接管的名字（t194），收尾判定对其放行
         size_t line = 0;
         size_t column = 0;
     };

@@ -1,0 +1,17 @@
+// s144_dyn_scope_decl_order：遮蔽声明晚于调用点时不接管（t194，S141）
+integer g = 1;
+function show() none { print("show", g); }
+{
+    show();
+    integer g = 2;
+    show();
+    g = 3;
+    show();
+}
+print("top", g);
+function probe() none { print("probe", g); }
+{
+    probe();
+    integer g = 8;
+    probe();
+}

@@ -1,0 +1,17 @@
+// s144_dyn_scope_param_slot：调用点遮蔽绑定是形参槽时的接管（t194，S141）
+// 退役 s143_reject_dyn_scope_param_shadow：原拒编程序现 colliec rc=0 且双端 stdout 逐字节一致（调用点接管）。
+integer g = 1;
+function callee() none { print("c", g); }
+function caller(g integer) none {
+    callee();
+    print("param", g);
+}
+caller(5);
+print("end", g);
+function helper() none { print("helper", g); g = g + 5; }
+function use(g integer) none {
+    helper();
+    print("use", g);
+}
+use(3);
+print("top", g);

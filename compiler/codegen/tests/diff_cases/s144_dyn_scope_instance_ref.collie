@@ -1,0 +1,14 @@
+// s144_dyn_scope_instance_ref：实例位接管的引用语义（体内改字段）（t194，S141）
+class Box { public integer v = 0; }
+Box g = new Box();
+function touch() none { g.v = g.v + 1; print("touch", g.v); }
+print("t0", g.v);
+{
+    Box g = new Box();
+    g.v = 50;
+    touch();
+    print("local", g.v);
+}
+print("top", g.v);
+touch();
+print("top after", g.v);

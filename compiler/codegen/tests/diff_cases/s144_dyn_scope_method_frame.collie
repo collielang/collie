@@ -1,0 +1,16 @@
+// s144_dyn_scope_method_frame：方法体内调用全局函数、方法局部遮蔽（t194，S141）
+integer g = 1;
+function helper() none { print("helper", g); g = g + 1; }
+class Svc {
+    public integer v = 0;
+    public function run() none {
+        integer g = 77;
+        helper();
+        print("method", g);
+        helper();
+        print("method v", this.v);
+    }
+}
+Svc s = new Svc();
+s.run();
+print("top", g);
