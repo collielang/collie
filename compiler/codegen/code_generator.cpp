@@ -980,6 +980,20 @@ void CodeGenerator::visitBinary(const BinaryExpr& expr) {
             if (lhs.type != CGType::Int || rhs.type != CGType::Int) {
                 unsupported("'%' on non-integer operands", op.line(), op.column());
             }
+            // 除数静态不可证非零时结果类型只有运行期才定（t199/S146）：解释器的双
+            // 整数路径遇零除不返回整数，而是落到 double 路径取 IEEE 的 NaN，故静态
+            // Int×Int 的 '%' 不能一律留在 i64 表示上——srem(x, 0) 是 UB（常量对折叠
+            // 出垃圾值、运行期 idiv 陷阱），与解释器的 NaN 构成本批实证的静默错编。
+            // 下沉 rt op 4（与 number/Dyn 参与时同一条已验证路径：双整数 floor 取模、
+            // 除零落 double 得 NaN），出 CGType::Num；除数静态非零则维持纯 i64 select。
+            llvm::ConstantInt* divisor = llvm::dyn_cast<llvm::ConstantInt>(rhs.value);
+            if (divisor == nullptr || divisor->isZero()) {
+                require_numeric(lhs);
+                require_numeric(rhs);
+                last_value_ = {call_num_arith(4, to_num(lhs), to_num(rhs)),
+                               CGType::Num};
+                return;
+            }
             // INT64_MIN % -1 会触发 x86 idiv 硬件陷阱（srem UB，CG1 t58）；
             // 数学结果为 0（解释器 BigInt floor_mod 同），select 换安全除数 1：
             // srem(INT64_MIN, 1) = 0，后续 need_fix 不触发，结果自然为 0
@@ -1322,18 +1336,32 @@ void CodeGenerator::visitBinary(const BinaryExpr& expr) {
         case TokenType::OP_BIT_OR:
         case TokenType::OP_BIT_XOR: {
             // 位运算（t69）：仅整数域（对齐解释器 eval_bitwise 的 int64 路径）；
-            // Num 整数态 tag 静态不可判、Double 拒编不错编
-            if (lhs.type != CGType::Int || rhs.type != CGType::Int) {
+            // Num 整数态 tag 运行期才定，经 num_to_int_checked 窄化（小数态陷阱，
+            // 正对齐解释器 is_integer_value() 的 num_is_int_ 判据，t199/S146 随
+            // 静态 Int×Int '%' 改出 Num 后一并接住）；Double 拒编不错编
+            auto bit_operand = [&](const CGValue& v) -> llvm::Value* {
+                if (v.type == CGType::Int) {
+                    return v.value;
+                }
+                if (v.type == CGType::Num) {
+                    return num_to_int_checked(v.value);
+                }
+                unsupported("bitwise '" + std::string(op.lexeme()) +
+                                "' on non-integer operand",
+                            op.line(), op.column());
+            };
+            if (lhs.type != CGType::Int && lhs.type != CGType::Num &&
+                rhs.type != CGType::Int && rhs.type != CGType::Num) {
                 unsupported("bitwise '" + std::string(op.lexeme()) +
                                 "' on non-integer operand",
                             op.line(), op.column());
             }
             llvm::Value* v =
                 op.type() == TokenType::OP_BIT_AND
-                    ? builder_.CreateAnd(lhs.value, rhs.value, "bandtmp")
+                    ? builder_.CreateAnd(bit_operand(lhs), bit_operand(rhs), "bandtmp")
                 : op.type() == TokenType::OP_BIT_OR
-                    ? builder_.CreateOr(lhs.value, rhs.value, "bortmp")
-                    : builder_.CreateXor(lhs.value, rhs.value, "bxortmp");
+                    ? builder_.CreateOr(bit_operand(lhs), bit_operand(rhs), "bortmp")
+                    : builder_.CreateXor(bit_operand(lhs), bit_operand(rhs), "bxortmp");
             last_value_ = {v, CGType::Int};
             return;
         }
@@ -1341,26 +1369,41 @@ void CodeGenerator::visitBinary(const BinaryExpr& expr) {
         case TokenType::OP_BIT_RSHIFT: {
             // 移位（t69）：移位量限 0-63，越界运行时陷阱（对齐解释器报错，
             // 回避 shl/ashr 移位量越界的 poison）；左移位模式移动 =
-            // 解释器无符号域回绕，右移 ashr = 解释器算术移位（符号扩展）
-            if (lhs.type != CGType::Int || rhs.type != CGType::Int) {
+            // 解释器无符号域回绕，右移 ashr = 解释器算术移位（符号扩展）；
+            // Num 侧同 eval_bitwise 走整数态窄化（t199/S146）
+            if (lhs.type != CGType::Int && lhs.type != CGType::Num &&
+                rhs.type != CGType::Int && rhs.type != CGType::Num) {
                 unsupported("shift '" + std::string(op.lexeme()) +
                                 "' on non-integer operand",
                             op.line(), op.column());
             }
+            auto bit_operand = [&](const CGValue& v) -> llvm::Value* {
+                if (v.type == CGType::Int) {
+                    return v.value;
+                }
+                if (v.type == CGType::Num) {
+                    return num_to_int_checked(v.value);
+                }
+                unsupported("shift '" + std::string(op.lexeme()) +
+                                "' on non-integer operand",
+                            op.line(), op.column());
+            };
+            llvm::Value* base = bit_operand(lhs);
+            llvm::Value* count = bit_operand(rhs);
             llvm::Function* fn = builder_.GetInsertBlock()->getParent();
             auto* trap_bb = llvm::BasicBlock::Create(context_, "shift.trap", fn);
             auto* cont_bb = llvm::BasicBlock::Create(context_, "shift.cont", fn);
             // 无符号比较 (u64)count > 63 一次覆盖负数与超上限
             llvm::Value* bad = builder_.CreateICmpUGT(
-                rhs.value, builder_.getInt64(63), "shift.bad");
+                count, builder_.getInt64(63), "shift.bad");
             builder_.CreateCondBr(bad, trap_bb, cont_bb);
             builder_.SetInsertPoint(trap_bb);
             builder_.CreateCall(rt_trap_shift_count_);
             builder_.CreateUnreachable();
             builder_.SetInsertPoint(cont_bb);
             llvm::Value* v = op.type() == TokenType::OP_BIT_LSHIFT
-                                 ? builder_.CreateShl(lhs.value, rhs.value, "shltmp")
-                                 : builder_.CreateAShr(lhs.value, rhs.value, "ashrtmp");
+                                 ? builder_.CreateShl(base, count, "shltmp")
+                                 : builder_.CreateAShr(base, count, "ashrtmp");
             last_value_ = {v, CGType::Int};
             return;
         }
@@ -1396,12 +1439,18 @@ void CodeGenerator::visitUnary(const UnaryExpr& expr) {
     }
     if (op.type() == TokenType::OP_BIT_NOT) {
         // 按位取反（t69）：i64 域 xor 全一（~x = -x-1，与解释器 BigInt 精确
-        // 取反在 i64 范围内一致）；仅整数操作数，其余拒编
+        // 取反在 i64 范围内一致）；仅整数操作数，Num 走整数态窄化（t199/S146，
+        // 小数态陷阱对齐解释器 is_integer_value() 为假的运行期报错），其余拒编
         CGValue v = emit(expr.operand());
-        if (v.type != CGType::Int) {
+        llvm::Value* bits = nullptr;
+        if (v.type == CGType::Int) {
+            bits = v.value;
+        } else if (v.type == CGType::Num) {
+            bits = num_to_int_checked(v.value);
+        } else {
             unsupported("'~' on non-integer operand", op.line(), op.column());
         }
-        last_value_ = {builder_.CreateNot(v.value, "bnottmp"), CGType::Int};
+        last_value_ = {builder_.CreateNot(bits, "bnottmp"), CGType::Int};
         return;
     }
     if (op.type() != TokenType::OP_MINUS) {

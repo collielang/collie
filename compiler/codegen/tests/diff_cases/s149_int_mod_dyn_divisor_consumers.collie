@@ -1,0 +1,35 @@
+// t199 S146 差分用例：除数为非常量时结果改出 number 承载，消费面与 floor 语义不变
+// 静态 Int×Int 的 '%' 现下沉运行时 op 4（双整数 floor 取模、除零落 double 得 NaN），
+// 结果的静态类型由 Int 变为 Num；本用例钉住各消费面（整数槽、下标、算术、比较、
+// tuple、位运算、三目、转串拼接、函数实参与返回值）在 Num 下仍与解释器逐字节一致，
+// 且负除数的 floor 符号修正（结果符号随除数）保持原样
+function modof(x integer, y integer) integer {
+    return x % y;
+}
+integer n = 7;
+integer d = 3;
+integer neg = -3;
+array a = [10, 20, 30];
+print(a[n % d]);
+integer r = n % d;
+print(r);
+print(n % d + 1);
+print(n % d == 1);
+print(n % neg);
+print(neg % d);
+print(neg % neg);
+print(-n % d);
+Tuple tp = (n % d, n % neg);
+print(tp);
+print(~(n % d));
+print(n % d | 1);
+print(n % d < 2);
+string s = n % d == 1 ? "one" : "other";
+print(s);
+print("v:", n % d);
+print(modof(n, d));
+number q = n % d;
+print(q);
+integer mn = -9223372036854775807 - 1;
+print(mn % d);
+print(mn % neg);

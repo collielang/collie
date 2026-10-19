@@ -1,0 +1,13 @@
+// t199 S146 差分用例：除数为非常量且运行期取 0 时的 NaN 与续行
+// 改前该形是 srem 未定义行为：x86 idiv 硬件陷阱使产物在 trap 点退出（rc=127，
+// stdout 停在 trap 之前），解释器则打印 NaN 后继续执行
+integer n = 7;
+integer d = 0;
+print(n % d);
+print("after");
+print(n % d == 0);
+d = 2;
+print(n % d);
+d = -2;
+print(n % d);
+print(n % d != 0);

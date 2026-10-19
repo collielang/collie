@@ -346,7 +346,9 @@ if(COLLIE_ENABLE_LLVM)
             s148_dyn_scope_dead_read_indirect
             s148_dyn_scope_dead_read_base_method
             s148_dyn_scope_dead_read_dispatch_arm
-            s148_dyn_scope_dead_read_same_rep_no_takeover)
+            s148_dyn_scope_dead_read_same_rep_no_takeover
+            s149_int_mod_zero_nan s149_int_mod_dyn_zero_divisor
+            s149_int_mod_dyn_divisor_consumers)
         add_test(NAME codegen_diff_${_case}
             COMMAND ${CMAKE_COMMAND}
                 -DCOLLIEC=$<TARGET_FILE:colliec>

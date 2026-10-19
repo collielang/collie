@@ -1,0 +1,15 @@
+// t199 S146 差分用例：静态整数 '%' 的除数为 0 时按解释器 IEEE 语义出 NaN
+// 解释器双整数路径遇零除不返回整数，而是落到 double 路径取 quiet NaN；改前
+// codegen 的纯 i64 路径在此形为未定义行为（常量除零被折叠成垃圾值、非常量除零
+// 触发 idiv 硬件陷阱），产物与解释器的 stdout 不一致甚至直接崩溃
+print(7 % 0);
+print(-7 % 0);
+print(0 % 0);
+number nan = 7 % 0;
+print(nan);
+print((7 % 0).isNaN());
+print((7 % 0) == (7 % 0));
+print(1 + (7 % 0));
+print(7 % 0 < 1);
+print(7 % 0 > 1);
+print("续行", 7 % 0);
