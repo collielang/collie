@@ -1,0 +1,10 @@
+// s147_dyn_scope_dead_callee_name：不可达函数体内被调名被非函数绑定遮蔽
+// 解释器只在执行到该调用时按调用点链取到变量并报「不是函数」，宿主不可达即永不触发；
+// 旧形态在发射点即时拒编（t197，S144：冲突登记推迟到收尾按判活决定，消息逐字不变）
+function helper() none { print("h"); }
+function deadhost() none {
+    integer helper = 3;
+    helper();
+}
+helper();
+print("done");

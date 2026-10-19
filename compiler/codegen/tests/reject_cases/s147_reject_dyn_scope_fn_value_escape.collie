@@ -1,0 +1,11 @@
+// s147_reject_dyn_scope_fn_value_escape：函数地址被当值取用时保守全判活，死宿主仍须拒编
+// 间接调用来源一旦出现，调用图静态不可闭（tag 9 函数位可在运行期落到任意同名函数），
+// 过程间可达性判定必须整体退回「全部判活」——本例的宿主虽无调用边，也不得解锁
+integer g = 1;
+function show() none { print("in", g); }
+function deadhost() none {
+    number g = 2;
+    show();
+}
+object f = show;
+print("top", g);

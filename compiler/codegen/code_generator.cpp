@@ -768,7 +768,9 @@ void CodeGenerator::generate(const std::vector<std::unique_ptr<Stmt>>& statement
     builder_.CreateRet(builder_.getInt32(0));
 
     // 动态作用域遮蔽守卫（t193/S140）：全部体生成完毕、outer_reads 已完整，
-    // 逐嵌套调用点判定「被调体的全局层引用名」是否被调用点链上的同名绑定遮蔽
+    // 逐嵌套调用点判定「被调体的全局层引用名」是否被调用点链上的同名绑定遮蔽。
+    // t197/S144 先按过程间可达性收束登记集与推迟的被调名冲突
+    prune_dyn_scope_liveness();
     apply_dyn_scope_shadow();
     check_dyn_scope_reads();
 
@@ -1501,15 +1503,17 @@ void CodeGenerator::visitCall(const CallExpr& expr) {
         const CGFunction* info = nullptr;
         int fn_layer = -1;
         CGVar* bound = lookup_var(fname, &fn_layer);
-        if (bound != nullptr && bound->fn_key.empty() &&
-            block_live_from_entry(builder_.GetInsertBlock())) {
+        if (bound != nullptr && bound->fn_key.empty()) {
             // 链上这个名字绑的是变量而非函数：解释器 evaluate(callee) 沿同一链
             // 取到该变量即运行期报错 "'X' is not a function"（interpreter.cpp:250），
             // 产物却落全局函数表直调（静态解析看不到调用点链），属两端必分歧面，
             // 拒编不错编（探针 t193_p10：解释器 rc=1、产物 rc=0）。
-            // 调用点本身不可达时该调用永不执行，两端同不报错，放行（t196/S143）
-            unsupported("call of '" + fname + "' shadowed by a non-function binding",
-                        expr.paren().line(), expr.paren().column());
+            // t197/S144：宿主函数是否可达要到全体生成完毕才可知（后续函数还会补调用
+            // 边），故这里只记下位置，交 prune_dyn_scope_liveness 收尾按函数级＋块级
+            // 判活决定；不可达时按既有全局函数表直调路径照常发射（永不执行）
+            dyn_name_conflicts_.push_back(
+                {fname, builder_.GetInsertBlock(), expr.paren().line(),
+                 expr.paren().column()});
         }
         if (bound != nullptr && !bound->fn_key.empty()) {
             auto fit = functions_.find(bound->fn_key);
@@ -5766,26 +5770,15 @@ void CodeGenerator::collect_dyn_closure(
               });
 }
 
-bool CodeGenerator::block_live_from_entry(
-    const llvm::BasicBlock* block) const {
-    if (block == nullptr) {
-        return true; // 无从判定：保守判活
-    }
-    const llvm::Function* fn = block->getParent();
-    if (fn == nullptr || fn->isDeclaration()) {
-        return true; // 无体可比：保守判活
-    }
+void CodeGenerator::collect_live_blocks(
+    const llvm::Function* fn, std::set<const llvm::BasicBlock*>& out) const {
     const llvm::BasicBlock* entry = &fn->getEntryBlock();
     std::vector<const llvm::BasicBlock*> stack;
-    std::set<const llvm::BasicBlock*> visited;
     stack.push_back(entry);
     while (!stack.empty()) {
         const llvm::BasicBlock* bb = stack.back();
         stack.pop_back();
-        if (bb == block) {
-            return true;
-        }
-        if (!visited.insert(bb).second) {
+        if (!out.insert(bb).second) {
             continue;
         }
         const llvm::Instruction* term = bb->getTerminator();
@@ -5804,7 +5797,120 @@ bool CodeGenerator::block_live_from_entry(
             stack.push_back(succ);
         }
     }
-    return false;
+}
+
+bool CodeGenerator::block_live_from_entry(
+    const llvm::BasicBlock* block) const {
+    if (block == nullptr) {
+        return true; // 无从判定：保守判活
+    }
+    const llvm::Function* fn = block->getParent();
+    if (fn == nullptr) {
+        return true;
+    }
+    if (!function_live_from_main(fn)) {
+        return false; // 宿主函数本身不可达（t197/S144）
+    }
+    if (fn->isDeclaration()) {
+        return true; // 无体可比：保守判活
+    }
+    std::set<const llvm::BasicBlock*> live;
+    collect_live_blocks(fn, live);
+    return live.count(block) != 0;
+}
+
+bool CodeGenerator::function_live_from_main(const llvm::Function* fn) const {
+    if (!dyn_liveness_ready_ || dyn_all_fns_live_ || fn == nullptr) {
+        return true; // 生成期模块尚未成形 / 有间接调用来源：保守判活
+    }
+    return live_fns_.count(fn) != 0;
+}
+
+void CodeGenerator::prune_dyn_scope_liveness() {
+    // 模块级扫描（t197/S144）：函数地址一旦被当值取用（间接调用的唯一来源——t171/S118
+    // 的 tag 9 函数位、全局初始化表里的 ptr 等），调用图静态不可闭，全部判活、
+    // 退回 t196 以前的行为
+    dyn_all_fns_live_ = false;
+    for (const llvm::Function& f : *module_) {
+        for (const llvm::Use& use : f.uses()) {
+            const auto* call = llvm::dyn_cast<llvm::CallBase>(use.getUser());
+            if (call != nullptr && call->isCallee(&use)) {
+                continue; // 直接调用边：函数地址没被取作值
+            }
+            dyn_all_fns_live_ = true;
+            break;
+        }
+        if (dyn_all_fns_live_) {
+            break;
+        }
+    }
+    live_fns_.clear();
+    if (!dyn_all_fns_live_) {
+        llvm::Function* main_fn = module_->getFunction("main");
+        if (main_fn == nullptr) {
+            dyn_all_fns_live_ = true; // 找不到入口：保守全判活
+        } else {
+            std::vector<llvm::Function*> stack;
+            stack.push_back(main_fn);
+            while (!stack.empty()) {
+                llvm::Function* node = stack.back();
+                stack.pop_back();
+                if (!live_fns_.insert(node).second) {
+                    continue;
+                }
+                if (node->isDeclaration()) {
+                    continue;
+                }
+                // 块感知（探针 t197_p4）：死块里的调用不构成调用边——`if (1 == 2) {
+                // host(); }` 之下的 host 仍不可达，否则 host 体内活点的冲突会被误放行
+                std::set<const llvm::BasicBlock*> live_blocks;
+                collect_live_blocks(node, live_blocks);
+                for (const llvm::BasicBlock& bb : *node) {
+                    if (live_blocks.count(&bb) == 0) {
+                        continue;
+                    }
+                    for (const llvm::Instruction& ins : bb) {
+                        if (const auto* call =
+                                llvm::dyn_cast<llvm::CallBase>(&ins)) {
+                            if (llvm::Function* callee =
+                                    call->getCalledFunction()) {
+                                stack.push_back(callee);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    dyn_liveness_ready_ = true;
+
+    // 撤掉不可达调用点：收尾判定无项可比、接管不再落地，闭包也不再经这些边扩散
+    dyn_call_sites_.erase(std::remove_if(dyn_call_sites_.begin(),
+                                         dyn_call_sites_.end(),
+                                         [this](const DynCallSite& site) {
+                                             return site.call != nullptr &&
+                                                    !block_live_from_entry(
+                                                        site.call->getParent());
+                                         }),
+                          dyn_call_sites_.end());
+    dyn_edges_.clear();
+    for (const DynEdgeNote& note : dyn_edge_notes_) {
+        if (!block_live_from_entry(note.block)) {
+            continue; // 不可达宿主体内/死块里的转调边不进闭包
+        }
+        dyn_edges_[note.caller].push_back(note.callee);
+    }
+
+    // 被调名被非函数绑定遮蔽的冲突推迟到现在才判（t197/S144）：可达宿主 + 可达块
+    // 才拒编，消息与旧发射点即时拒编逐字一致
+    for (const DynNameConflict& conflict : dyn_name_conflicts_) {
+        if (!block_live_from_entry(conflict.block)) {
+            continue;
+        }
+        unsupported("call of '" + conflict.fname +
+                        "' shadowed by a non-function binding",
+                    conflict.line, conflict.column);
+    }
 }
 
 void CodeGenerator::note_dyn_call_site(const CGFunction& callee,
@@ -5820,9 +5926,11 @@ void CodeGenerator::note_dyn_call_site(const CGFunction& callee,
     if (!block_live_from_entry(call->getParent())) {
         return;
     }
-    // 可达边登记（t195/S142）：与被调体的直接引用集无关，任何体内调用点都要进闭包
+    // 可达边登记（t195/S142）：与被调体的直接引用集无关，任何体内调用点都要进闭包。
+    // t197/S144 起边不在这里直接写 dyn_edges_：宿主函数是否可达要到全体生成完毕才可知，
+    // 故连落点块一起记入 dyn_edge_notes_，交 prune_dyn_scope_liveness 过滤后重建
     if (current_cgf_ != nullptr) {
-        dyn_edges_[current_cgf_].push_back(&callee);
+        dyn_edge_notes_.push_back({current_cgf_, &callee, call->getParent()});
     }
     // 逐名取**最内层**绑定：解释器的 env 查找正是由内向外首个命中，同名只留第一个
     std::vector<std::pair<std::string, const CGVar*>> innermost;

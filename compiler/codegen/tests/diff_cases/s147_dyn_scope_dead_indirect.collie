@@ -1,0 +1,12 @@
+// s147_dyn_scope_dead_indirect：间接遮蔽——中间层函数不读该名，宿主不可达时闭包不再扩散
+// `mid` 只转调 `show`、自身无任何局部，`g` 由 `show` 体经全局层读；遮蔽在不可达的
+// deadhost 调用点上，闭包遍历不得经这条死边把冲突算进来（t197，S144）
+integer g = 1;
+function show() none { print("in", g); }
+function mid() none { show(); }
+function deadhost() none {
+    number g = 2;
+    mid();
+}
+show();
+print("top", g);

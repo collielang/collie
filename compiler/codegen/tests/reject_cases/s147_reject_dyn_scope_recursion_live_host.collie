@@ -1,0 +1,13 @@
+// s147_reject_dyn_scope_recursion_live_host：可达递归函数体内带跨表示遮蔽，仍须拒编
+// 递归边只说明「自己到自己」，可达集仍从 @main 起算；本例宿主被顶层直调，冲突成立
+integer g = 1;
+function show() none { print("in", g); }
+function rec(n integer) none {
+    number g = 2;
+    show();
+    if (n > 0) {
+        rec(n - 1);
+    }
+}
+rec(1);
+print("top", g);

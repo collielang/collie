@@ -1,0 +1,13 @@
+// s147_reject_dyn_scope_callee_name_dead_plus_live：非函数绑定遮蔽被调名的冲突推迟判定后，
+// 不可达那条不豁免可达那条（消息与旧发射点即时拒编逐字一致）
+function helper() none { print("h"); }
+function deadhost() none {
+    integer helper = 3;
+    helper();
+}
+function livehost() none {
+    integer helper = 3;
+    helper();
+}
+livehost();
+print("done");

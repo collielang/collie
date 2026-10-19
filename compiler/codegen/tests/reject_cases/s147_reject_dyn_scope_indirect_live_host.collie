@@ -1,0 +1,12 @@
+// s147_reject_dyn_scope_indirect_live_host：间接遮蔽的宿主可达，闭包必须仍算进冲突
+// `mid` 体内无任何局部（只转调 `show`），闭包遍历须经这条「无遮蔽绑定的调用边」扩散到
+// `show` 的全局读——边若只在有遮蔽的调用点登记，本例会被静默放行而成错值产物
+integer g = 1;
+function show() none { print("in", g); }
+function mid() none { show(); }
+function livehost() none {
+    number g = 2;
+    mid();
+}
+livehost();
+print("top", g);

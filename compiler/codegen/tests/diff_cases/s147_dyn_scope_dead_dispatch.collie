@@ -1,0 +1,20 @@
+// s147_dyn_scope_dead_dispatch：从未调用的函数体内 object 分派臂调用点带跨表示遮蔽
+// 同一方法另有可达直调（顶层 `live.show()`），死函数里那条 object 分派链永不产生
+// （t197，S144）
+integer g = 1;
+class A {
+    public function show() none { print("A", g); }
+}
+class B {
+    public function show() none { print("B", g); }
+}
+function deadhost() none {
+    number g = 2;
+    object o = new A();
+    o.show();
+    o = new B();
+    o.show();
+}
+object live = new A();
+live.show();
+print("top", g);

@@ -1,0 +1,14 @@
+// s147_dyn_scope_dead_nested_fn：从未调用的嵌套函数体内带跨表示遮蔽
+// 宿主函数只声明未调用，其体内的嵌套函数同样不可达（声明处不产生调用边）
+// （t197，S144）
+integer g = 1;
+function show() none { print("in", g); }
+function host() none {
+    function inner2() none {
+        number g = 2;
+        show();
+    }
+    print("host ok");
+}
+host();
+print("top", g);

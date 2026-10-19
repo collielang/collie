@@ -599,17 +599,38 @@ private:
         llvm::Type* ty = nullptr;
     };
 
-    /// @brief 遮蔽守卫的死代码精确判定（t196/S143）：从 entry 块按控制流前向遍历，
+    /// @brief 遮蔽守卫的死代码精确判定（t196/S143，t197/S144 起含过程间可达性）：
+    /// 先按函数级判活（见 function_live_from_main），再从 entry 块按控制流前向遍历，
     /// 条件分支的常量条件只走实际取用的一侧（IRBuilder 会折出 `br i1 false`，两条边
     /// 都在 CFG 里，只数前驱会把常量假分支误判成活），其余终结点按全部后继展开。
     /// 声明型函数（无体）保守视为活。发射点的前驱边在写入该块之前必然已接好，故可在
     /// 生成中调用；不可达调用点永不执行，解释器侧的遮蔽冲突与接管都不成立。
     bool block_live_from_entry(const llvm::BasicBlock* block) const;
 
+    /// @brief 单函数内的可达块集（t197/S144）：block_live_from_entry 的遍历本体，
+    /// 不掺函数级判活（调用图 BFS 自身要靠它做块感知，掺进来即成环）。
+    void collect_live_blocks(const llvm::Function* fn,
+                             std::set<const llvm::BasicBlock*>& out) const;
+
+    /// @brief 函数级判活（t197/S144）：模块内每个用户函数体都被 eager 生成，从未被
+    /// 调用（或只被不可达体调用）的函数其体内调用点同样永不执行，而这类体内遮蔽冲突
+    /// 在生成期无法判定（模块尚未成形、后续函数还会新增调用边）。收尾的
+    /// prune_dyn_scope_liveness 先跑一次模块级扫描再置 dyn_liveness_ready_：此后本
+    /// 判定按「@main 沿直接调用边的可达集」；扫描未就绪（生成期）一律保守判活。
+    bool function_live_from_main(const llvm::Function* fn) const;
+
+    /// @brief 收尾的过程间可达性收束（t197/S144）：算出活函数集 → 撤掉不可达调用点
+    /// 的登记、用存活落点过滤 dyn_edge_notes_ 重建 dyn_edges_ → 判定推迟到此刻的
+    /// 被调名非函数绑定冲突。
+    /// 保守兜底：模块内存在任何「函数地址被当值取用」（间接调用的唯一来源，含 tag 9
+    /// 函数位与全局初始化表）即全判活，退回 t196 以前的行为。
+    void prune_dyn_scope_liveness();
+
     /// @brief 调用点登记（t193/S140 拒编判定 + t194/S141、t195/S142 遮蔽接管）：
     /// 嵌套调用点（scopes_.size() > 1，即在函数/方法体内或顶层块内）记下「调用点链上
     /// 逐名最内层绑定的身份」快照、可搬运的名字候选与被调记录指针，并把 caller→callee
-    /// 记入 dyn_edges_，交生成收尾交叉判定。顶层直调的链只有全局层，两端同序解析，
+    /// 连同落点块记入 dyn_edge_notes_（t197 起边不在这里直接写 dyn_edges_：宿主可达性
+    /// 要到收尾才可知），交生成收尾交叉判定。顶层直调的链只有全局层，两端同序解析，
     /// 无需登记。
     /// 判定用可达集而非被调体直接集（t195）：被调体自身不读该名、但它调用的体读时，
     /// 解释器同样在调用点遮蔽下取到内层那份，只比直接集会静默错编。搬运不在这里落地：
@@ -1139,6 +1160,34 @@ private:
     /// 每个嵌套调用点的 callee。收尾判定与被调点的接管都沿这些边取传递闭包，
     /// 覆盖「被调体自身不读该名、但其调用的体读」的间接遮蔽面
     std::unordered_map<const CGFunction*, std::vector<const CGFunction*>> dyn_edges_;
+    /// 体内调用边的发射点快照（t197/S144）：闭包遍历要经的边与「该调用点上有没有遮蔽
+    /// 绑定」无关——中间层函数体内可以一个局部都没有（探针 t197_p15：`mid` 只转调
+    /// `show`），若边随遮蔽点一并省略，收尾就漏掉「中间层不读该名、它调用的体读」的
+    /// 间接遮蔽面而静默错编。登记时宿主函数可达性未知，故连落点块一起记下，
+    /// 交 prune_dyn_scope_liveness 按块级＋函数级判活过滤后重建 dyn_edges_
+    struct DynEdgeNote {
+        const CGFunction* caller = nullptr; // @main 顶层为 nullptr，不入表
+        const CGFunction* callee = nullptr;
+        llvm::BasicBlock* block = nullptr;
+    };
+    std::vector<DynEdgeNote> dyn_edge_notes_;
+    /// 被调名被非函数绑定遮蔽的冲突登记（t197/S144）：旧形态在发射点即时拒编，
+    /// 但「宿主函数是否可达」要到全体生成完毕才可知，故改为记下位置，交
+    /// prune_dyn_scope_liveness 收尾按函数级＋块级判活决定是否拒编（消息逐字不变）
+    struct DynNameConflict {
+        std::string fname;   // 被遮蔽的被调名
+        llvm::BasicBlock* block = nullptr;
+        size_t line = 0;
+        size_t column = 0;
+    };
+    std::vector<DynNameConflict> dyn_name_conflicts_;
+    /// 过程间判活就绪位（t197/S144）：prune_dyn_scope_liveness 扫完模块才置真，
+    /// 生成期的 function_live_from_main 在此之前一律保守判活（后续函数还会补调用边）
+    bool dyn_liveness_ready_ = false;
+    /// 保守兜底位（t197/S144）：函数地址被当值取用（间接调用唯一来源）即置真，全判活
+    bool dyn_all_fns_live_ = false;
+    /// @main 沿直接调用边的可达函数集（t197/S144），dyn_all_fns_live_ 为真时不使用
+    std::set<const llvm::Function*> live_fns_;
     /// 条件发射区深度（t117）：uninit_snapshot 各调用点配 CondDepthGuard RAII
     /// 自增自减（C++ 栈帧作用域 == 区内发射作用域，区末无用户语句发射）——
     /// tuple 换形状重赋在区内的形状运行期才定，区外读按生成时形状解码

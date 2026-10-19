@@ -1,0 +1,12 @@
+// s147_dyn_scope_dead_recursion：从未调用的递归函数，体内跨表示遮蔽
+// 递归自调用边不能把自己算成活——可达集只从 @main 沿真实调用边扩散
+// （t197，S144）
+integer g = 1;
+function show() none { print("in", g); }
+function rec() none {
+    number g = 2;
+    show();
+    rec();
+}
+show();
+print("top", g);

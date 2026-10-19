@@ -1,0 +1,16 @@
+// s147_dyn_scope_dead_base：从未实例化的子类，方法体内 base.方法 调用点带跨表示遮蔽
+// 父类另有可达调用（`P p = new P(); p.show();`），子类从未实例化故 base 委托点永不执行
+// （t197，S144）
+integer g = 1;
+class P {
+    public function show() none { print("g", g); }
+}
+class C extends P {
+    public function run() none {
+        number g = 2;
+        base.show();
+    }
+}
+P p = new P();
+p.show();
+print("top", g);

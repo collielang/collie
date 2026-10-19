@@ -1,0 +1,11 @@
+// s147_dyn_scope_dead_fn_site：从未被调用的函数体内，活调用点上的跨表示遮蔽
+// 解释器永不执行该宿主，codegen 的调用点接管也无从落地；旧形态按「体已生成」一律
+// 比对，把不可达宿主也计入而拒编（t197，S144）
+integer g = 1;
+function show() none { print("in", g); }
+function deadhost() none {
+    number g = 2;
+    show();
+}
+show();
+print("top", g);

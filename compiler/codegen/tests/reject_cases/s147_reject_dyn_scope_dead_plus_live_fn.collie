@@ -1,0 +1,14 @@
+// s147_reject_dyn_scope_dead_plus_live_fn：同名冲突同时出现在死宿主与可达宿主，仍须拒编
+// 锁住「按调用点逐条撤，不能按名字整体撤」——不可达那条不得连带豁免可达那条
+integer g = 1;
+function show() none { print("in", g); }
+function deadhost() none {
+    number g = 2;
+    show();
+}
+function livehost() none {
+    number g = 2;
+    show();
+}
+livehost();
+print("top", g);

@@ -1,0 +1,14 @@
+// s147_dyn_scope_dead_block_call：被调函数只在常量假分支内调用，其体内活调用点带跨表示遮蔽
+// 死块里的调用不构成调用边：host 整体不可达，其体内 `number g` 对 show 的遮蔽永不成立
+// （t197，S144；过程内死块判定已由 S143 覆盖，本例锁住「调用图遍历须块感知」）
+integer g = 1;
+function show() none { print("in", g); }
+function host() none {
+    number g = 2;
+    show();
+}
+show();
+if (1 == 2) {
+    host();
+}
+print("top", g);

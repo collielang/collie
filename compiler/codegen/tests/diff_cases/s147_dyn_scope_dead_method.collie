@@ -1,0 +1,12 @@
+// s147_dyn_scope_dead_method：从未实例化的类，方法体内跨表示遮蔽后再调兄弟方法
+// 方法体按类表序 eager 生成，但从未实例化即无任何调用边到达；解释器同样永不执行
+// （t197，S144；方法体内转调须写 this.inner()，裸 inner() 两端皆报错非差分面）
+integer g = 1;
+class C {
+    public function inner() none { print("in", g); }
+    public function outer() none {
+        number g = 2;
+        this.inner();
+    }
+}
+print("top", g);

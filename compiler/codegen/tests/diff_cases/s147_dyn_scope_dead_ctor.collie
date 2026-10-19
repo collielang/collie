@@ -1,0 +1,13 @@
+// s147_dyn_scope_dead_ctor：从未调用的函数体内 new 构造器调用点带跨表示遮蔽
+// 同一构造器另有可达的 new 点（顶层），该点链上无遮蔽故两端同序；死函数里那份遮蔽
+// 永不成立（t197，S144）
+integer g = 1;
+class Box {
+    public Box() { print("ctor", g); }
+}
+function deadhost() none {
+    number g = 2;
+    Box b = new Box();
+}
+Box real = new Box();
+print("top", g);

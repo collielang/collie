@@ -1,0 +1,10 @@
+// s147_reject_dyn_scope_live_fn_host：遮蔽点在**可达**函数体内，守卫必须仍拒编
+// 与死宿主形只差调用关系，锁住「判活只收窄不可达面，不放过可达面」
+integer g = 1;
+function show() none { print("in", g); }
+function livehost() none {
+    number g = 2;
+    show();
+}
+livehost();
+print("top", g);
