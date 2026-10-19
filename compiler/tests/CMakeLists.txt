@@ -338,7 +338,15 @@ if(COLLIE_ENABLE_LLVM)
             s147_dyn_scope_dead_nested_fn s147_dyn_scope_dead_chain
             s147_dyn_scope_dead_ctor s147_dyn_scope_dead_base
             s147_dyn_scope_dead_dispatch s147_dyn_scope_dead_indirect
-            s147_dyn_scope_dead_recursion)
+            s147_dyn_scope_dead_recursion
+            s148_dyn_scope_dead_read_branch s148_dyn_scope_dead_write_branch
+            s148_dyn_scope_dead_read_false_loop
+            s148_dyn_scope_dead_read_after_break
+            s148_dyn_scope_dead_read_in_method_body
+            s148_dyn_scope_dead_read_indirect
+            s148_dyn_scope_dead_read_base_method
+            s148_dyn_scope_dead_read_dispatch_arm
+            s148_dyn_scope_dead_read_same_rep_no_takeover)
         add_test(NAME codegen_diff_${_case}
             COMMAND ${CMAKE_COMMAND}
                 -DCOLLIEC=$<TARGET_FILE:colliec>
@@ -380,6 +388,9 @@ if(COLLIE_ENABLE_LLVM)
             s147_reject_dyn_scope_indirect_live_host
             s147_reject_dyn_scope_recursion_live_host
             s147_reject_dyn_scope_callee_name_dead_plus_live
+            s148_reject_dyn_scope_dead_plus_live_read
+            s148_reject_dyn_scope_live_loop_read
+            s148_reject_dyn_scope_dead_read_plus_live_write
             s143_reject_dyn_scope_callee_name
             s143_reject_nonfunction_binding_call
             s144_reject_dyn_scope_type_mismatch

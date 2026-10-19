@@ -1,0 +1,15 @@
+// s148_dyn_scope_dead_read_indirect：闭包深处的体只在死块内读全局，外层调用点遮蔽放行
+// 中间层 `mid` 无任何绑定，闭包仍须经这条边到达 `leaf`——只是 leaf 的死块读不再计入
+// 引用集（t198，S145；与 s147_reject_dyn_scope_indirect_live_host 成对，那枚锁活读）
+integer g = 1;
+function leaf() none {
+    if (1 == 2) { print("dead", g); }
+    print("leaf");
+}
+function mid() none { leaf(); }
+function livehost() none {
+    number g = 2;
+    mid();
+}
+livehost();
+print("top", g);

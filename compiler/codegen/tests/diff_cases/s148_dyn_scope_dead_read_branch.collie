@@ -1,0 +1,14 @@
+// s148_dyn_scope_dead_read_branch：被调体只在常量假分支内读全局，活调用点的同名遮蔽不再拒编
+// 解释器从不走进那条分支，该名对动态作用域解析不可观察；旧形态把死块内的全局层解析
+// 也计入所属体的引用集，于是活调用点上的跨表示遮蔽撞上守卫（t198，S145）
+integer g = 1;
+function show() none {
+    if (1 == 2) { print("dead", g); }
+    print("always");
+}
+function livehost() none {
+    number g = 2;
+    show();
+}
+livehost();
+print("top", g);

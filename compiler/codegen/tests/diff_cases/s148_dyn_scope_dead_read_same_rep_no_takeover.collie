@@ -1,0 +1,14 @@
+// s148_dyn_scope_dead_read_same_rep_no_takeover：死读撤掉后同表示遮蔽也不再白插接管 IR
+// 改前该名仍进引用集⇒活调用点前后插一段 callee-save/caller-restore（值恰好也对）；
+// 改后引用集不含该名⇒不插搬运，输出逐字不变（t198，S145）
+integer g = 1;
+function show() none {
+    if (1 == 2) { print("dead", g); }
+    print("always");
+}
+function livehost() none {
+    integer g = 2;
+    show();
+}
+livehost();
+print("top", g);

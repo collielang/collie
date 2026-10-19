@@ -5712,6 +5712,15 @@ void CodeGenerator::note_outer_read(const std::string& name, int layer,
     if (current_cgf_ == nullptr || layer != 0) {
         return;
     }
+    // 死块内的解析不登记（t198/S145）：探针 t198_p1/p2/p5/p9 实证解释器 rc=0 而
+    // colliec rc=1——常量假分支体内、`return`/`break` 之后、`while (1 == 2)` 体内的
+    // 全局层读写永不执行，把该名计入所属体的引用集会让活调用点的同名遮蔽撞上跨表示
+    // 判据而拒编（并让同表示遮蔽白插一段 callee-save/caller-restore）。写在登记前而非
+    // 收尾过滤：同名去重只留首条，死点先占位会把后头的活点顶掉，跳过登记即不占位。
+    // 判活结论在此稳定（t196 同一论证：块接好前驱后才 SetInsertPoint，边只增不减）
+    if (!block_live_from_entry(builder_.GetInsertBlock())) {
+        return;
+    }
     const std::string id =
         var != nullptr ? var_identity(*var) : "fn:" + name;
     for (const CGFunction::OuterRead& read : current_cgf_->outer_reads) {

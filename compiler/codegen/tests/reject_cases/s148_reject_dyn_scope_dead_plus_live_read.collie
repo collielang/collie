@@ -1,0 +1,13 @@
+// s148_reject_dyn_scope_dead_plus_live_read：同一被调体里死块读与活读同名，守卫必须仍拒编
+// 死点不登记不能把该名整体摘掉——活路径真读全局，跨表示遮蔽在解释器里落到调用点那份
+integer g = 1;
+function show() none {
+    if (1 == 2) { print("dead", g); }
+    print("live", g);
+}
+function livehost() none {
+    number g = 2;
+    show();
+}
+livehost();
+print("top", g);

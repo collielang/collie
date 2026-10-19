@@ -1,0 +1,16 @@
+// s148_reject_dyn_scope_live_loop_read：`break` 前的活读 + 之后的死读，仍须拒编
+// 解释器实测打印 `once 2`（活读命中调用点绑定），只撤死点不影响该名的登记
+integer g = 1;
+function show() none {
+    for (integer i = 0; i < 1; i = i + 1) {
+        print("once", g);
+        break;
+        print("afterbreak", g);
+    }
+}
+function livehost() none {
+    number g = 2;
+    show();
+}
+livehost();
+print("top", g);

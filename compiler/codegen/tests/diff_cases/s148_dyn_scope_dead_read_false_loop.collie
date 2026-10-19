@@ -1,0 +1,13 @@
+// s148_dyn_scope_dead_read_false_loop：被调体在 `while (1 == 2)` 体内读全局
+// 循环体一次都不执行，该读不参与遮蔽判定（t198，S145）
+integer g = 1;
+function show() none {
+    while (1 == 2) { print("deadloop", g); }
+    print("always");
+}
+function livehost() none {
+    number g = 2;
+    show();
+}
+livehost();
+print("top", g);

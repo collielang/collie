@@ -1,0 +1,25 @@
+// s148_dyn_scope_dead_read_dispatch_arm：object 分派臂各体只在死块内读全局，块内遮蔽放行
+// 两臂（A/B）都只剩活路径的字面量打印，顶层块内 `number g` 遮蔽对两端皆不可观察
+// （t198，S145）
+integer g = 1;
+class A {
+    public function show() none {
+        if (1 == 2) { print("dead", g); }
+        print("A");
+    }
+}
+class B {
+    public function show() none {
+        if (1 == 2) { print(g); }
+        print("B");
+    }
+}
+object o = new A();
+{
+    number g = 5;
+    o.show();
+    o = new B();
+    o.show();
+    print("block", g);
+}
+print("top", g);

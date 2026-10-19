@@ -1,0 +1,14 @@
+// s148_reject_dyn_scope_dead_read_plus_live_write：死读撤掉后活写仍触发守卫
+// 解释器 `g = 5` 落在调用点的 `number g` 上（实测全局仍 1），产物按声明点写全局槽
+// ⇒ 跨表示不可接管，维持拒编（探针 t198_p10）
+integer g = 1;
+function show() none {
+    if (1 == 2) { print("dead", g); }
+    g = 5;
+}
+function livehost() none {
+    number g = 2;
+    show();
+}
+livehost();
+print("top", g);

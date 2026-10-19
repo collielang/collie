@@ -1,0 +1,18 @@
+// s148_dyn_scope_dead_read_base_method：base.方法 委托的父类体只在死块内读全局
+// `base.show()` 与函数直调同走调用点链语义，父类体死读不参与判定（t198，S145）
+integer g = 1;
+class P {
+    public function show() none {
+        if (1 == 2) { print("dead", g); }
+        print("p");
+    }
+}
+class C extends P {
+    public function run() none {
+        number g = 2;
+        base.show();
+    }
+}
+C c = new C();
+c.run();
+print("top", g);

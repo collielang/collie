@@ -1,0 +1,19 @@
+// s148_dyn_scope_dead_read_in_method_body：方法体只在死块内读全局，方法调用点跨表示遮蔽放行
+// 接收者按类静态可知，直调臂与体生成同处一批；守卫只看活路径的读（t198，S145）
+integer g = 1;
+class A {
+    public function show() none {
+        if (1 == 2) { print("dead", g); }
+        print("always");
+    }
+}
+class H {
+    public function run() none {
+        number g = 2;
+        A a = new A();
+        a.show();
+    }
+}
+H h = new H();
+h.run();
+print("top", g);

@@ -1,0 +1,14 @@
+// s148_dyn_scope_dead_write_branch：被调体只在常量假分支内写全局，活调用点同名遮蔽放行
+// 死块里的写既不落全局也不落调用点绑定，两端同值（t198，S145）
+integer g = 1;
+function show() none {
+    print("shown");
+    if (1 == 2) { g = 9; }
+    return;
+}
+function livehost() none {
+    number g = 2;
+    show();
+}
+livehost();
+print("top", g);
