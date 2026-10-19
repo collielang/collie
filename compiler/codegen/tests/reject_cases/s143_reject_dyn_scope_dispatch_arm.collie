@@ -1,0 +1,16 @@
+// s143_reject_dyn_scope_dispatch_arm：object 静态类型动态分派臂的方法读全局，调用点块内遮蔽（t193，S140）
+// 分派臂与直调共用同一条调用点链语义：实测 o.show() 打印 `A g 5` / `top g 1`，
+// 产物按声明点读全局打印 `A g 1` —— 静默错编，拒编不错编
+integer g = 1;
+class A {
+    public function show() none { print("A g", g); }
+}
+class B {
+    public function show() none { print("B g", g); }
+}
+object o = new A();
+{
+    integer g = 5;
+    o.show();
+}
+print("top g", g);

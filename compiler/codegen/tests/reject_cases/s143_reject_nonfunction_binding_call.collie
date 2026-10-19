@@ -1,0 +1,11 @@
+// s143_reject_nonfunction_binding_call：体内同名变量绑定遮蔽被调函数名（t193，S140）
+// 解释器在调用点链求值被调名，命中体内 `integer helper = 3` 这个非函数绑定，实测运行期报
+// `'helper' is not a function`（rc=1）；改前产物按声明点直调全局 helper、rc=0 ——
+// 两端控制流都不一致，改为直拒（不依赖收尾交叉判定）
+integer g = 1;
+function helper(x integer) integer { return x + 1; }
+function use() integer {
+    integer helper = 3;
+    return helper(10);
+}
+print("r", use());

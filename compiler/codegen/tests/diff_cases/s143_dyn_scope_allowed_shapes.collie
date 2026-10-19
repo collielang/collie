@@ -1,0 +1,61 @@
+// s143_dyn_scope_allowed_shapes：调用点链与被调体链底取到同一绑定的各形态仍放行（t193，S140）
+// 守卫精度锁：形参/块内绑定名与被调体全局名不同、自递归与全局函数名在链上恒为同一绑定、
+// 块退出后外层绑定还原、方法直调与 new 点无遮蔽——以下双端 rc=0 且 stdout 逐字节一致
+integer total = 0;
+function bump() none {
+    total = total + 1;
+}
+function helper(n integer) integer {
+    if (n <= 0) {
+        return 0;
+    }
+    return n + helper(n - 1);
+}
+function inner() integer {
+    return 10;
+}
+function outer(n integer) integer {
+    return n + inner() + helper(3);
+}
+function caller(n integer) none {
+    {
+        integer other = 9;
+        bump();
+        print("other", other);
+    }
+}
+for (integer i = 0; i < 2; i = i + 1) {
+    caller(i);
+}
+print("total", total);
+print("sum", outer(1));
+function top_read() none {
+    print("g", total);
+}
+top_read();
+class Box {
+    public function show() none {
+        print("box", total);
+    }
+}
+Box b = new Box();
+b.show();
+{
+    integer total = 100;
+    print("local", total);
+}
+top_read();
+function make() integer {
+    function nested() integer { return helper(2); }
+    return nested();
+}
+print("nested", make());
+function shadow_then_read() none {
+    {
+        integer total = 5;
+        print("inner", total);
+    }
+    bump();
+    print("outer", total);
+}
+shadow_then_read();

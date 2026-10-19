@@ -313,7 +313,8 @@ if(COLLIE_ENABLE_LLVM)
             s142_closure_shadowed_write
             s142_closure_shadowed_forward
             s142_closure_shadowed_dyn_slots
-            s142_closure_shadowed_obj_same_class)
+            s142_closure_shadowed_obj_same_class
+            s143_dyn_scope_allowed_shapes)
         add_test(NAME codegen_diff_${_case}
             COMMAND ${CMAKE_COMMAND}
                 -DCOLLIEC=$<TARGET_FILE:colliec>
@@ -340,7 +341,17 @@ if(COLLIE_ENABLE_LLVM)
             s142_reject_closure_shadow_uninit
             s142_reject_closure_shadow_arr_elem
             s142_reject_closure_shadow_class
-            s142_reject_closure_shadow_subclass)
+            s142_reject_closure_shadow_subclass
+            s143_reject_dyn_scope_global_read
+            s143_reject_dyn_scope_global_write
+            s143_reject_dyn_scope_param_shadow
+            s143_reject_dyn_scope_nested_fn_read
+            s143_reject_dyn_scope_method_read
+            s143_reject_dyn_scope_ctor_read
+            s143_reject_dyn_scope_dispatch_arm
+            s143_reject_dyn_scope_base_call
+            s143_reject_dyn_scope_callee_name
+            s143_reject_nonfunction_binding_call)
         add_test(NAME codegen_reject_${_rej}
             COMMAND ${CMAKE_COMMAND}
                 -DCOLLIEC=$<TARGET_FILE:colliec>

@@ -765,6 +765,10 @@ void CodeGenerator::generate(const std::vector<std::unique_ptr<Stmt>>& statement
     }
     builder_.CreateRet(builder_.getInt32(0));
 
+    // 动态作用域遮蔽守卫（t193/S140）：全部体生成完毕、outer_reads 已完整，
+    // 逐嵌套调用点判定「被调体的全局层引用名」是否被调用点链上的同名绑定遮蔽
+    check_dyn_scope_reads();
+
     // verifyModule 门禁：生成的 IR 非法即报错，不产出坏模块
     std::string verify_errors;
     llvm::raw_string_ostream verify_stream(verify_errors);
@@ -1492,7 +1496,16 @@ void CodeGenerator::visitCall(const CallExpr& expr) {
     if (callee) {
         const std::string fname(callee->name().lexeme());
         const CGFunction* info = nullptr;
-        CGVar* bound = lookup_var(fname);
+        int fn_layer = -1;
+        CGVar* bound = lookup_var(fname, &fn_layer);
+        if (bound != nullptr && bound->fn_key.empty()) {
+            // 链上这个名字绑的是变量而非函数：解释器 evaluate(callee) 沿同一链
+            // 取到该变量即运行期报错 "'X' is not a function"（interpreter.cpp:250），
+            // 产物却落全局函数表直调（静态解析看不到调用点链），属两端必分歧面，
+            // 拒编不错编（探针 t193_p10：解释器 rc=1、产物 rc=0）
+            unsupported("call of '" + fname + "' shadowed by a non-function binding",
+                        expr.paren().line(), expr.paren().column());
+        }
         if (bound != nullptr && !bound->fn_key.empty()) {
             auto fit = functions_.find(bound->fn_key);
             if (fit != functions_.end()) {
@@ -1506,6 +1519,9 @@ void CodeGenerator::visitCall(const CallExpr& expr) {
             }
         }
         if (info != nullptr) {
+            // 被调名经全局层解析（链上命中层 0，或链上根本没有、落全局函数表）：
+            // 调用点链上同名绑定会在运行期抢先命中（t193）
+            note_outer_read(fname, bound != nullptr ? fn_layer : 0, bound);
             const auto& arguments = expr.arguments();
             if (arguments.size() != info->param_types.size()) {
                 // 元数不匹配（同名函数按最后定义胜出，t131）
@@ -1543,6 +1559,8 @@ void CodeGenerator::visitCall(const CallExpr& expr) {
                 }
                 args.push_back(cv->slot);
             }
+            note_dyn_call_site(*info, fname, expr.paren().line(),
+                               expr.paren().column());
             llvm::CallInst* call = builder_.CreateCall(info->fn, args);
             // Arr 返回值 elem 记 Num 哨兵（t70：跨签名边界元素类型动态化）
             last_value_ = (info->ret_type == CGType::Void)
@@ -1715,7 +1733,9 @@ void CodeGenerator::visitExpression(const ExpressionStmt& stmt) {
 
 void CodeGenerator::visitIdentifier(const IdentifierExpr& expr) {
     const std::string name(expr.name().lexeme());
-    CGVar* var = lookup_var(name);
+    int layer = -1;
+    CGVar* var = lookup_var(name, &layer);
+    note_outer_read(name, layer, var);
     if (!var) {
         // 顶层函数名作值（t143）：functions_ 第一遍已建齐，裸名直查命中即
         // 出 Fn 值（改编键含 '.' 不会误命中嵌套/方法）；解释器 env 中函数
@@ -1723,6 +1743,8 @@ void CodeGenerator::visitIdentifier(const IdentifierExpr& expr) {
         // "<function>"（Value::to_string Function 分支）
         auto fit = functions_.find(name);
         if (fit != functions_.end()) {
+            // 链上无此名而落全局函数表＝同一次全局层解析（t193）
+            note_outer_read(name, 0, nullptr);
             last_value_ = {fit->second.fn, CGType::Fn};
             return;
         }
@@ -1770,7 +1792,11 @@ void CodeGenerator::visitIdentifier(const IdentifierExpr& expr) {
 
 void CodeGenerator::visitAssign(const AssignExpr& expr) {
     const std::string name(expr.name().lexeme());
-    CGVar* var = lookup_var(name);
+    int layer = -1;
+    CGVar* var = lookup_var(name, &layer);
+    // 体内对全局变量的写入（t193）：解释器按调用点链解析该名字，遮蔽时写的是
+    // 内层那份单元（探针实证内层读回原值、全局未变），产物却写全局槽
+    note_outer_read(name, layer, var);
     if (!var) {
         unsupported("assignment to undeclared '" + name + "'",
                     expr.name().line(), expr.name().column());
@@ -2916,6 +2942,7 @@ void CodeGenerator::visitMethodCall(const MethodCallExpr& expr) {
             sw->addCase(builder_.getInt64(sub->id), bb);
             builder_.SetInsertPoint(bb);
             const CGMethod& m = sub->instances.at(sub->dispatch.at(name));
+            note_dyn_call_site(m, name, line, column);
             llvm::Value* call = builder_.CreateCall(m.fn, args);
             incoming.emplace_back(builder_.GetInsertBlock(), call);
             builder_.CreateBr(merge_bb);
@@ -3017,6 +3044,7 @@ void CodeGenerator::visitMethodCall(const MethodCallExpr& expr) {
             llvm::Value* result = nullptr;
             if (lone_tree) {
                 // 单类树：动态类必为静态类，直调零开销（现状保持）
+                note_dyn_call_site(info, name, line, column);
                 result = builder_.CreateCall(info.fn, args);
             } else {
                 // 读头部类 id（struct 元素 0，偏移 0 即对象指针本身）后
@@ -3041,6 +3069,7 @@ void CodeGenerator::visitMethodCall(const MethodCallExpr& expr) {
                     sw->addCase(builder_.getInt64(sub->id), bb);
                     builder_.SetInsertPoint(bb);
                     const CGMethod& m = sub->instances.at(sub->dispatch.at(name));
+                    note_dyn_call_site(m, name, line, column);
                     llvm::Value* call = builder_.CreateCall(m.fn, args);
                     incoming.emplace_back(builder_.GetInsertBlock(), call);
                     builder_.CreateBr(merge_bb);
@@ -3150,6 +3179,7 @@ void CodeGenerator::visitMethodCall(const MethodCallExpr& expr) {
             sw->addCase(builder_.getInt64(sub->id), bb);
             builder_.SetInsertPoint(bb);
             const CGMethod& m = sub->instances.at(sub->dispatch.at(name));
+            note_dyn_call_site(m, name, line, column);
             llvm::Value* call = builder_.CreateCall(m.fn, args);
             incoming.emplace_back(builder_.GetInsertBlock(), call);
             builder_.CreateBr(merge_bb);
@@ -3869,6 +3899,7 @@ void CodeGenerator::visitNew(const NewExpr& expr) {
             call_args.push_back(coerce_call_arg(args[i], ctor.param_types[i],
                                                 ctor.param_cls[i], line, column));
         }
+        note_dyn_call_site(ctor, name, line, column);
         builder_.CreateCall(ctor.fn, call_args);
     }
     last_value_ = {obj, CGType::Obj, CGType::Int, name};
@@ -3920,6 +3951,7 @@ void CodeGenerator::visitBaseCall(const BaseCallExpr& expr) {
         args.push_back(coerce_call_arg(a, ctor.param_types[i],
                                        ctor.param_cls[i], line, column));
     }
+    note_dyn_call_site(ctor, dcls.super, line, column);
     builder_.CreateCall(ctor.fn, args);
     last_value_ = {nullptr, CGType::Void}; // 解释器固定返 none
 }
@@ -3956,6 +3988,7 @@ void CodeGenerator::visitBaseMethodCall(const BaseMethodCallExpr& expr) {
         args.push_back(coerce_call_arg(a, info.param_types[i],
                                        info.param_cls[i], line, column));
     }
+    note_dyn_call_site(info, name, line, column);
     llvm::CallInst* call = builder_.CreateCall(info.fn, args);
     // Arr 返回值 elem 记 Num 哨兵（t70，同 visitCall）
     last_value_ = (info.ret_type == CGType::Void)
@@ -4605,6 +4638,7 @@ void CodeGenerator::visitFunction(const FunctionStmt& stmt) {
     llvm::Value* saved_this = current_this_;
     const std::string saved_class_name = current_class_name_;
     const std::string saved_defining_class = current_defining_class_;
+    const CGFunction* saved_cgf = current_cgf_; // 体生成期的全局层引用登记目标（t193）
     current_this_ = nullptr;
     current_class_name_.clear();
     current_defining_class_.clear();
@@ -4627,6 +4661,7 @@ void CodeGenerator::visitFunction(const FunctionStmt& stmt) {
     loops_.clear();
     in_function_ = true;
     current_fn_ = &stmt; // t128：函数体内声明的类以本函数为宿主
+    current_cgf_ = &info; // t193：体内命中全局层的名字登记到本记录
     ScopePushGuard scope_guard(scope_stack_, &stmt); // t130：进入函数体作用域
     current_ret_type_ = info.ret_type;
     current_ret_cls_ = info.ret_cls;
@@ -4706,6 +4741,7 @@ void CodeGenerator::visitFunction(const FunctionStmt& stmt) {
 
     in_function_ = saved_in_function;
     current_fn_ = saved_fn;
+    current_cgf_ = saved_cgf;
     current_ret_type_ = saved_ret_type;
     current_ret_cls_ = saved_ret_cls;
     current_ret_bit_max_ = saved_ret_bit_max;
@@ -5142,6 +5178,7 @@ void CodeGenerator::emit_mismatched_dispatch(
                                            m.param_types[i], m.param_cls[i],
                                            line, column));
         }
+        note_dyn_call_site(m, name, line, column);
         llvm::Value* call = builder_.CreateCall(m.fn, args);
         // 返回值按该臂声明类型打框：Void → tag 10 空位（t175，对齐解释器
         // 无显式 return 即 Value::none）；Arr 位带内层数组 ptr、Obj 位带实例 ptr
@@ -5381,12 +5418,19 @@ llvm::Value* CodeGenerator::coerce_for_slot(const CGValue& v, CGType slot_type,
                 where.line(), where.column());
 }
 
-CodeGenerator::CGVar* CodeGenerator::lookup_var(const std::string& name) {
-    for (auto it = scopes_.rbegin(); it != scopes_.rend(); ++it) {
-        auto found = it->find(name);
-        if (found != it->end()) {
+CodeGenerator::CGVar* CodeGenerator::lookup_var(const std::string& name,
+                                                int* layer_out) {
+    for (int i = static_cast<int>(scopes_.size()) - 1; i >= 0; --i) {
+        auto found = scopes_[static_cast<size_t>(i)].find(name);
+        if (found != scopes_[static_cast<size_t>(i)].end()) {
+            if (layer_out != nullptr) {
+                *layer_out = i; // 0 即全局层（t193）
+            }
             return &found->second;
         }
+    }
+    if (layer_out != nullptr) {
+        *layer_out = -1;
     }
     return nullptr;
 }
@@ -5619,6 +5663,87 @@ bool CodeGenerator::capture_slot_compatible(const CGVar& cv,
            cv.bit_max == cap.bit_max && cv.uninit == cap.uninit &&
            cv.dyn_guard == cap.dyn_guard && cv.bare_box == cap.bare_box &&
            cv.bare_carrier == cap.bare_carrier;
+}
+
+std::string CodeGenerator::var_identity(const CGVar& v) {
+    // 函数名绑定按改编键（同名不同体即不同函数），tuple 解构槽组无单一槽按下标，
+    // 其余按存储槽指针：链底拷贝保留同一指针＝同一份存储，两端取到同一值
+    if (!v.fn_key.empty()) {
+        return "fn:" + v.fn_key;
+    }
+    if (v.slot != nullptr) {
+        return "slot:" + std::to_string(reinterpret_cast<uintptr_t>(v.slot));
+    }
+    return "tup:" + std::to_string(v.tup);
+}
+
+void CodeGenerator::note_outer_read(const std::string& name, int layer,
+                                    const CGVar* var) {
+    // 体内对**全局层**的一次解析（t193/S140）：解释器函数/方法调用在调用点环境
+    // 压新作用域（interpreter.cpp:271/1548）后只绑形参，体内自由名沿调用点链由内
+    // 向外解析＝动态作用域；该名被调用点链上的同名绑定遮蔽时解释器取内层那份，
+    // 产物按声明点静态解析取链底那份。只登记确实命中全局层的解析——本体链上的
+    // 形参/局部两端同序，无须登记。
+    if (current_cgf_ == nullptr || layer != 0) {
+        return;
+    }
+    const std::string id =
+        var != nullptr ? var_identity(*var) : "fn:" + name;
+    for (const CGFunction::OuterRead& read : current_cgf_->outer_reads) {
+        if (read.name == name) {
+            return; // 同名在链底恒为同一份绑定，按名去重
+        }
+    }
+    current_cgf_->outer_reads.push_back({name, id});
+}
+
+void CodeGenerator::note_dyn_call_site(const CGFunction& callee,
+                                       const std::string& callee_name, size_t line,
+                                       size_t column) {
+    // 调用点在顶层（链只有全局层）时两端解析序一致，探针实证双端同值，无须登记
+    if (scopes_.size() <= 1) {
+        return;
+    }
+    // 逐名取**最内层**绑定身份：解释器的 env 查找正是由内向外首个命中
+    std::vector<std::pair<std::string, std::string>> shadowed;
+    for (int i = static_cast<int>(scopes_.size()) - 1; i >= 1; --i) {
+        for (const auto& entry : scopes_[static_cast<size_t>(i)]) {
+            shadowed.emplace_back(entry.first, var_identity(entry.second));
+        }
+    }
+    if (shadowed.empty()) {
+        return;
+    }
+    std::sort(shadowed.begin(), shadowed.end());
+    shadowed.erase(std::unique(shadowed.begin(), shadowed.end(),
+                               [](const std::pair<std::string, std::string>& a,
+                                  const std::pair<std::string, std::string>& b) {
+                                   return a.first == b.first;
+                               }),
+                   shadowed.end());
+    dyn_call_sites_.push_back(DynCallSite{&callee, callee_name, std::move(shadowed),
+                                          line, column});
+}
+
+void CodeGenerator::check_dyn_scope_reads() {
+    // 收尾判定（t193/S140）：全部体生成完毕后 outer_reads 才是完整集（体内自递归
+    // 调用点先于后续全局读发射，只有此处能一次性覆盖），逐登记项比对身份
+    for (const DynCallSite& site : dyn_call_sites_) {
+        for (const CGFunction::OuterRead& read : site.callee->outer_reads) {
+            auto it = std::lower_bound(site.shadowed.begin(), site.shadowed.end(),
+                                       read.name,
+                                       [](const std::pair<std::string, std::string>& e,
+                                          const std::string& name) {
+                                           return e.first < name;
+                                       });
+            if (it != site.shadowed.end() && it->first == read.name &&
+                it->second != read.id) {
+                unsupported("call of '" + site.callee_name + "' whose global reference '" +
+                                read.name + "' resolves to a different binding at this call site",
+                            site.line, site.column);
+            }
+        }
+    }
 }
 
 void CodeGenerator::collect_classes_in_order(
@@ -6051,6 +6176,7 @@ void CodeGenerator::gen_method_body(const CGClass& cls, const CGMethod& method) 
     const CGType saved_ret_type = current_ret_type_;
     const std::string saved_ret_cls = current_ret_cls_;
     const long long saved_ret_bit_max = current_ret_bit_max_;
+    const CGFunction* saved_cgf = current_cgf_; // 体生成期全局层引用登记目标（t193）
     ++fn_gen_count_; // 全局数组槽 elem 快照守卫（t106）
     scopes_.clear();
     scopes_.emplace_back();
@@ -6061,6 +6187,7 @@ void CodeGenerator::gen_method_body(const CGClass& cls, const CGMethod& method) 
     loops_.clear();
     in_function_ = true;
     current_fn_ = &stmt; // t129：方法体内声明的类以本方法为宿主
+    current_cgf_ = &method; // t193：体内命中全局层的名字登记到本单态化实例
     ScopePushGuard scope_guard(scope_stack_, &stmt); // t130：进入方法体作用域
     current_ret_type_ = method.ret_type;
     current_ret_cls_ = method.ret_cls;
@@ -6128,6 +6255,7 @@ void CodeGenerator::gen_method_body(const CGClass& cls, const CGMethod& method) 
 
     in_function_ = saved_in_function; // t128：还原外层语境（顶层调用时即 false）
     current_fn_ = saved_fn;           // t129：宿主函数语境一并还原
+    current_cgf_ = saved_cgf;         // t193
     current_ret_type_ = saved_ret_type;
     current_ret_cls_ = saved_ret_cls;
     current_ret_bit_max_ = saved_ret_bit_max;

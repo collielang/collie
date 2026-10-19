@@ -1,0 +1,12 @@
+// s143_reject_dyn_scope_param_shadow：调用侧是函数、其形参遮蔽被调体的全局名（t193，S140）
+// 形参与块内声明同属调用点链上的绑定：解释器 caller(5) 里 callee() 读到的 g 是形参 5
+// （实测 `c 5` / `end 1`），产物按声明点读全局打印 `c 1` —— 静默错编，拒编不错编
+integer g = 1;
+function callee() none {
+    print("c", g);
+}
+function caller(g integer) none {
+    callee();
+}
+caller(5);
+print("end", g);

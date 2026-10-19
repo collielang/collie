@@ -242,6 +242,20 @@ private:
             CGType bare_carrier = CGType::Int;   // 同走静态转换后打框一路（bit_max 随行）
         };
         std::vector<Capture> captures;
+        /// 体生成期实际经**全局层**（scopes_[0]，即 t73 顶层作用域拷贝/链底）解析到的
+        /// 引用（变量读写、被调函数名），按名字去重保序（t193）。解释器函数/方法调用在
+        /// 调用点环境压新作用域（interpreter.cpp:271/1548）＝动态作用域：体内这些名字在
+        /// 运行期先撞上调用点链上的同名绑定，而产物按声明点静态解析直取链底那份。
+        /// 记 id（绑定身份）而非只记名字，是因为链底那份**可能就是**调用点那份的拷贝
+        /// （t91 把外层链上的函数绑定拷入嵌套体链底、t73 全局槽拷贝按值复制同一
+        /// GlobalVariable 指针）——身份相同即两端取到同一存储/同一函数，无分歧；身份
+        /// 不同才是静默错编。调用点据此拒绝（见 check_dyn_scope_reads）。
+        /// 体生成期只追加不改结构，方法体的 const 现场亦可直接登记，故声明 mutable。
+        struct OuterRead {
+            std::string name;
+            std::string id; // var_identity(命中绑定)；链上无绑定而落全局函数表时为 "fn:<名>"
+        };
+        mutable std::vector<OuterRead> outer_reads;
     };
 
     /// @brief 单态化方法实例（t61）：分派类 C 视角下 (定义类 D, 方法 m) 的
@@ -462,8 +476,10 @@ private:
     /// 拒编，此处落 unsupported 防御
     llvm::Value* dyn_cmp_box(const CGValue& v, const Token& op);
 
-    /// @brief 由内向外逐层查找变量；未找到返回 nullptr（语义层已保证先声明，防御用）
-    CGVar* lookup_var(const std::string& name);
+    /// @brief 由内向外逐层查找变量；未找到返回 nullptr（语义层已保证先声明，防御用）。
+    /// layer_out 非空时写入命中层的 scopes_ 下标（0 即全局层，t193 用它识别体内
+    /// 对全局槽/顶层函数绑定的静态解析；未命中写 -1）
+    CGVar* lookup_var(const std::string& name, int* layer_out = nullptr);
 
     /// @brief 定赋区域跟踪（t110）：条件发射区进入前快照全部 uninit 变量，
     /// 退出时恢复——区内赋值清的 uninit 不外泄（运行期可能未执行）；
@@ -552,6 +568,30 @@ private:
     /// 进子类槽后调用点按子类布局读新增字段即错值）。
     static bool capture_slot_compatible(const CGVar& cv,
                                         const CGFunction::Capture& cap);
+
+    /// @brief 体内全局层解析登记（t193/S140）：当前正在生成函数/方法体且本次
+    /// 名字解析命中 scopes_[0]（全局层）时记入 CGFunction::outer_reads（按名去重），
+    /// 并记下该绑定的身份 var_identity。layer 为 lookup_var 报告的命中层，-1 未命中、
+    /// ≥1 为本体链上的形参/局部/块内遮蔽（这些与产物的静态解析同源，无需登记）；
+    /// var 为命中的绑定，nullptr 即链上无绑定、落全局函数表（id 取 "fn:<名>"）
+    void note_outer_read(const std::string& name, int layer, const CGVar* var);
+
+    /// @brief 一次作用域绑定的身份标识（t193）：函数名绑定取改编键（同名不同体即不同
+    /// 函数），变量取存储槽指针（拷贝绑定保留了同一指针＝同一存储，全局槽跨函数共享），
+    /// 二者皆无即 tuple 解构槽组下标。同一份代码在两端取到同一值当且仅当身份相同。
+    static std::string var_identity(const CGVar& v);
+
+    /// @brief 调用点登记（t193/S140）：嵌套调用点（scopes_.size() > 1，即在函数/
+    /// 方法体内或顶层块内）记下「调用点链上逐名最内层绑定的身份」快照与被调记录指针，
+    /// 交生成收尾交叉判定。顶层直调的链只有全局层，两端同序解析，无需登记。
+    void note_dyn_call_site(const CGFunction& callee, const std::string& callee_name,
+                            size_t line, size_t column);
+
+    /// @brief 动态作用域遮蔽守卫的收尾判定（t193/S140）：全部体生成完毕后，
+    /// 逐登记项比对「被调体的全局层引用」与该调用点同名最内层绑定的身份，身份不同即
+    /// 保守拒编不错编——解释器按调用点链解析该名字（取到内层那份不同的存储/另一个
+    /// 函数、或撞见同名非函数绑定而运行期报错），产物却取链底那份，静默错编。
+    void check_dyn_scope_reads();
 
     /// @brief 作用域守卫（t130）：构造压栈、析构出栈，配合 scope_stack_ 维护声明作用域；
     /// 进入函数/方法体、if/while/for/do-while 各分支、switch 各 case 体时 RAII 压入
@@ -1023,6 +1063,21 @@ private:
     /// 变量单元 id 自增分配器（t141）：每个形参/局部建槽时取号，供闭包
     /// 标记「真实可捕获存储槽」的自增号（见 CGVar::cell_id）；从 1 起，0 留作未分配
     int next_cell_id_ = 1;
+    /// 当前正在生成体的函数/方法记录（t193）：顶层 @main 为 nullptr；
+    /// visitFunction/gen_method_body 与 in_function_ 一并保存恢复
+    const CGFunction* current_cgf_ = nullptr;
+    /// 嵌套调用点登记（t193/S140）：被调记录 + 该调用点链上的绑定名快照 + 位置，
+    /// 生成收尾时交 check_dyn_scope_reads 交叉判定（见 note_dyn_call_site）。
+    /// callee 指针可跨生成阶段持有：functions_ 与 CGClass::instances 皆为节点式
+    /// unordered_map，后续插入不搬迁已存值
+    struct DynCallSite {
+        const CGFunction* callee = nullptr;
+        std::string callee_name;
+        std::vector<std::pair<std::string, std::string>> shadowed; // 名→最内层绑定身份，按名升序
+        size_t line = 0;
+        size_t column = 0;
+    };
+    std::vector<DynCallSite> dyn_call_sites_;
     /// 条件发射区深度（t117）：uninit_snapshot 各调用点配 CondDepthGuard RAII
     /// 自增自减（C++ 栈帧作用域 == 区内发射作用域，区末无用户语句发射）——
     /// tuple 换形状重赋在区内的形状运行期才定，区外读按生成时形状解码

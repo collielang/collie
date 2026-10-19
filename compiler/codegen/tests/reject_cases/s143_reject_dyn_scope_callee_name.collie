@@ -1,0 +1,8 @@
+// s143_reject_dyn_scope_callee_name：被调函数名本身被调用点局部绑定遮蔽（t193，S140）
+// 解释器先在调用点链求值被调名（interpreter.cpp:250），实测该程序运行期报
+// `'helper' is not a function`（rc=1）；改前产物 rc=0 且正常打印 helper 的输出 —— 
+// 两端控制流都不一致，拒编不错编
+integer g = 1;
+function helper() none { print("h", 5); }
+function use() none { helper(); }
+{ integer helper = 3; use(); print("ok", 1); }
