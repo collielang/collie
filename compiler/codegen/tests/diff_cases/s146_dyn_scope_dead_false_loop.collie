@@ -1,0 +1,10 @@
+// 调用点在 while 常量假条件体内（入口即不可达）
+integer g = 1;
+function show() none { print("in", g); }
+show();
+while (1 == 2) {
+    number g = 2;    // number × integer 跨表示
+    show();
+}
+show();
+print("top", g);

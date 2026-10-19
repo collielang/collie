@@ -1,0 +1,10 @@
+// 不可达块内的 tuple 解构槽遮蔽同名全局 tuple
+Tuple g = (a: 1, b: 2);
+function show() none { print("show", g); }
+show();
+if (1 == 2) {
+    Tuple g = (a: 7, b: 8);   // 同表示但不可达：不接管也不拒
+    show();
+}
+show();
+print("top", g);

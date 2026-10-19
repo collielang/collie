@@ -1,0 +1,14 @@
+// 不可达块位于函数体内（宿主非 entry 函数）
+integer g = 1;
+function show() none { print("in", g); }
+function host() none {
+    show();
+    if (1 == 2) {
+        string g = "s";
+        show();
+    }
+    show();
+}
+host();
+show();
+print("top", g);

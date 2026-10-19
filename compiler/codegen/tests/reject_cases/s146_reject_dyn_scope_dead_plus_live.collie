@@ -1,0 +1,12 @@
+// 死点放行后活点仍须拒编：常量假分支内的跨遮蔽不豁免同名活分支冲突
+integer g = 1;
+function show() none { print("in", g); }
+if (1 == 2) {
+    string g = "s";
+    show();
+}
+if (1 == 1) {
+    string g = "t";
+    show();
+}
+print("top", g);

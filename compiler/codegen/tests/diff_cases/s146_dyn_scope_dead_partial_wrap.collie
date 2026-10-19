@@ -1,0 +1,12 @@
+// 不可达块内部分名字可接管、部分跨表示：整点不拒
+integer a = 1;
+integer b = 2;
+function pair() none { print("pair", a, b); }
+pair();
+if (1 == 2) {
+    integer a = 7;      // 同表示，本可接管
+    string b = "x";     // 跨表示，不可接管
+    pair();
+}
+pair();
+print("top", a, b);

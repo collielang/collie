@@ -1,0 +1,13 @@
+// 方法调用点在不可达块内（跨表示遮蔽同样不拒）
+integer g = 1;
+class C {
+    public function show() none { print("m", g); }
+}
+C c = new C();
+c.show();
+if (1 == 2) {
+    string g = "s";
+    c.show();
+}
+c.show();
+print("top", g);

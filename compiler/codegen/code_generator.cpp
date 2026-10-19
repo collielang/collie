@@ -13,7 +13,9 @@
 #include <set>
 
 #include <llvm/IR/CFG.h>
+#include <llvm/IR/Constants.h>
 #include <llvm/IR/GlobalVariable.h>
+#include <llvm/IR/Instructions.h>
 #include <llvm/IR/Verifier.h>
 #include <llvm/Support/raw_ostream.h>
 #include <llvm/TargetParser/Host.h>
@@ -1499,11 +1501,13 @@ void CodeGenerator::visitCall(const CallExpr& expr) {
         const CGFunction* info = nullptr;
         int fn_layer = -1;
         CGVar* bound = lookup_var(fname, &fn_layer);
-        if (bound != nullptr && bound->fn_key.empty()) {
+        if (bound != nullptr && bound->fn_key.empty() &&
+            block_live_from_entry(builder_.GetInsertBlock())) {
             // 链上这个名字绑的是变量而非函数：解释器 evaluate(callee) 沿同一链
             // 取到该变量即运行期报错 "'X' is not a function"（interpreter.cpp:250），
             // 产物却落全局函数表直调（静态解析看不到调用点链），属两端必分歧面，
-            // 拒编不错编（探针 t193_p10：解释器 rc=1、产物 rc=0）
+            // 拒编不错编（探针 t193_p10：解释器 rc=1、产物 rc=0）。
+            // 调用点本身不可达时该调用永不执行，两端同不报错，放行（t196/S143）
             unsupported("call of '" + fname + "' shadowed by a non-function binding",
                         expr.paren().line(), expr.paren().column());
         }
@@ -5762,12 +5766,58 @@ void CodeGenerator::collect_dyn_closure(
               });
 }
 
+bool CodeGenerator::block_live_from_entry(
+    const llvm::BasicBlock* block) const {
+    if (block == nullptr) {
+        return true; // 无从判定：保守判活
+    }
+    const llvm::Function* fn = block->getParent();
+    if (fn == nullptr || fn->isDeclaration()) {
+        return true; // 无体可比：保守判活
+    }
+    const llvm::BasicBlock* entry = &fn->getEntryBlock();
+    std::vector<const llvm::BasicBlock*> stack;
+    std::set<const llvm::BasicBlock*> visited;
+    stack.push_back(entry);
+    while (!stack.empty()) {
+        const llvm::BasicBlock* bb = stack.back();
+        stack.pop_back();
+        if (bb == block) {
+            return true;
+        }
+        if (!visited.insert(bb).second) {
+            continue;
+        }
+        const llvm::Instruction* term = bb->getTerminator();
+        if (term == nullptr) {
+            continue; // 尚未收尾的块：无前向边可走
+        }
+        if (const auto* br = llvm::dyn_cast<llvm::BranchInst>(term);
+            br != nullptr && br->isConditional()) {
+            if (const auto* cond =
+                    llvm::dyn_cast<llvm::ConstantInt>(br->getCondition())) {
+                stack.push_back(br->getSuccessor(cond->isZero() ? 1u : 0u));
+                continue;
+            }
+        }
+        for (const llvm::BasicBlock* succ : llvm::successors(bb)) {
+            stack.push_back(succ);
+        }
+    }
+    return false;
+}
+
 void CodeGenerator::note_dyn_call_site(const CGFunction& callee,
                                        const std::string& callee_name,
                                        llvm::CallInst* call, size_t line,
                                        size_t column) {
     // 调用点在顶层（链只有全局层）时两端解析序一致，探针实证双端同值，无须登记
     if (scopes_.size() <= 1) {
+        return;
+    }
+    // 不可达调用点（常量假分支体内、return/break 之后的死语句）永不执行，解释器的
+    // 遮蔽冲突与接管都不成立（t196/S143）：既不进闭包、也不登记候选，收尾判定自然放过
+    if (!block_live_from_entry(call->getParent())) {
         return;
     }
     // 可达边登记（t195/S142）：与被调体的直接引用集无关，任何体内调用点都要进闭包

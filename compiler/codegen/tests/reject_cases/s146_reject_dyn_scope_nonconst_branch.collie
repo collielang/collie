@@ -1,0 +1,9 @@
+// 条件运行期才可知：体内遮蔽绑定所在分支可能执行，守卫不得放行
+integer g = 1;
+bool flag = true;
+function show() none { print("in", g); }
+if (flag) {
+    string g = "s";
+    show();
+}
+print("top", g);

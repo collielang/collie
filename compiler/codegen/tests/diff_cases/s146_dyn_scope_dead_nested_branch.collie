@@ -1,0 +1,13 @@
+// 不可达套不可达：外层常量假分支内再套一层
+integer g = 1;
+function show() none { print("in", g); }
+show();
+if (1 == 2) {
+    string g = "s";
+    if (1 == 2) {
+        show();
+    }
+    show();
+}
+show();
+print("top", g);

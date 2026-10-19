@@ -1,0 +1,10 @@
+// 不可达调用点的被调体间接读到遮蔽名（闭包边随死点一并撤除）
+function helper() none { print("h", 5); }
+function use() none { helper(); }
+use();
+if (1 == 2) {
+    integer helper = 3;
+    use();
+}
+use();
+print("done");

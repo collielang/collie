@@ -1,0 +1,12 @@
+// 调用点在 return 之后的不可达语句里
+integer g = 1;
+function show() none { print("in", g); }
+function host() none {
+    show();
+    return;
+    string g = "s";
+    show();
+}
+host();
+show();
+print("top", g);

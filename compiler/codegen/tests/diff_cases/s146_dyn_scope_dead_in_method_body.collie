@@ -1,0 +1,16 @@
+// 不可达块位于方法体内，体内调用另一方法读被跨表示遮蔽的全局名
+integer g = 1;
+class C {
+    public function inner() none { print("inner", g); }
+    public function outer() none {
+        this.inner();
+        if (1 == 2) {
+            number g = 2;
+            this.inner();
+        }
+        this.inner();
+    }
+}
+C c = new C();
+c.outer();
+print("top", g);

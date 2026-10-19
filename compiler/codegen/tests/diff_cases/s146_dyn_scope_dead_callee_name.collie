@@ -1,0 +1,9 @@
+// 不可达块内非函数绑定遮蔽被调名：该调用永不执行
+function helper() none { print("h"); }
+helper();
+if (1 == 2) {
+    integer helper = 3;
+    helper();
+}
+helper();
+print("done");

@@ -1,0 +1,12 @@
+// 不可达块内父类×子类实例位遮蔽
+class Animal { public integer legs = 4; }
+class Dog extends Animal { public integer bark = 1; }
+Animal g = new Animal();
+function show() none { print("show", g.legs); }
+show();
+if (1 == 2) {
+    Dog g = new Dog();
+    show();
+}
+show();
+print("top", g.legs);

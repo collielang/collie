@@ -1,0 +1,10 @@
+// 循环条件非常量：体按可达处理，体内跨表示遮蔽仍拒
+integer g = 1;
+integer i = 0;
+function show() none { print("in", g); }
+while (i < 1) {
+    string g = "s";
+    show();
+    i = i + 1;
+}
+print("top", g);

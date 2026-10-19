@@ -1,0 +1,7 @@
+// 非函数绑定遮蔽被调名且位于可达分支：仍拒编
+function helper() none { print("h"); }
+if (1 == 1) {
+    integer helper = 3;
+    helper();
+}
+print("done");

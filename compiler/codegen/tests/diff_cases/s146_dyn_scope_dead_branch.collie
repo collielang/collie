@@ -1,0 +1,10 @@
+// 调用点在常量假分支内：解释器不执行该次调用，遮蔽冲突不成立（t196/S143）
+integer g = 1;
+function show() none { print("in", g); }
+show();
+if (1 == 2) {
+    string g = "s";     // 跨表示遮蔽，位于不可达块
+    show();
+}
+show();
+print("top", g);

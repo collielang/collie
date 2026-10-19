@@ -1,0 +1,11 @@
+// 调用点在 break 之后的不可达语句里
+integer g = 1;
+function show() none { print("in", g); }
+integer i = 0;
+while (i < 2) {
+    show();
+    break;
+    string g = "s";
+    show();
+}
+print("top", g, i);
