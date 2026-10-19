@@ -1,0 +1,14 @@
+// s145_reject_dyn_scope_method_partial_wrap：同一调用点内一名可接管、另一名称表示不合（t195，S142）
+// 解释器实测 `m 2 3`：gi 两侧皆 integer 单槽可搬运，gs 全局 string × 调用点 integer 不可，
+// 部分接管会让方法体只读到一半遮蔽值 → 整点保守拒编
+integer gi = 1;
+string gs = "z";
+class C {
+    public function show() none { print("m", gi, gs); }
+}
+C c = new C();
+{
+    integer gi = 2;
+    integer gs = 3;
+    c.show();
+}

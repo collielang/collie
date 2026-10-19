@@ -1,0 +1,12 @@
+// s145_reject_dyn_scope_method_cross_rep：方法调用点的跨表示遮蔽保守拒编（t195，S142）
+// 解释器实测 `m s`：全局 integer 槽与调用点 string 槽表示不同形，双向搬运需类型转换，
+// 体内已生成的解码在两槽上不等价 → 拒编不错编
+integer g = 1;
+class C {
+    public function show() none { print("m", g); }
+}
+C c = new C();
+{
+    string g = "s";
+    c.show();
+}

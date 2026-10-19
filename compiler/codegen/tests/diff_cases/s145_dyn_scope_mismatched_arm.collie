@@ -1,0 +1,19 @@
+// s145_dyn_scope_mismatched_arm：跨类同名异签名方法的动态分派臂读全局（t195，S142）
+// emit_mismatched_dispatch 的每臂同样是调用点链上的调用：命中 A 臂时按调用点那份绑定取值
+integer g = 1;
+class A {
+    public function val() none { print("A g", g); }
+}
+class B {
+    public integer x = 0;
+    public B(v integer) { this.x = v; }
+    public function val(y integer) none { print("B g", g + y); }
+}
+function pick(which bool) object { return which ? new A() : new B(1); }
+object o = pick(true);
+{
+    integer g = 9;
+    o.val();
+    print("block", g);
+}
+print("top", g);

@@ -320,7 +320,12 @@ if(COLLIE_ENABLE_LLVM)
             s144_dyn_scope_nested_fn s144_dyn_scope_transitive s144_dyn_scope_array_ref
             s144_dyn_scope_instance_ref s144_dyn_scope_loop_recursion
             s144_dyn_scope_method_frame s144_dyn_scope_decl_order
-            s144_dyn_scope_object_slot)
+            s144_dyn_scope_object_slot
+            s145_dyn_scope_method_carry s145_dyn_scope_ctor_carry
+            s145_dyn_scope_dispatch_arm s145_dyn_scope_base_method
+            s145_dyn_scope_base_ctor_delegate s145_dyn_scope_mismatched_arm
+            s145_dyn_scope_indirect_read s145_dyn_scope_method_to_function
+            s145_dyn_scope_loop_method_site)
         add_test(NAME codegen_diff_${_case}
             COMMAND ${CMAKE_COMMAND}
                 -DCOLLIEC=$<TARGET_FILE:colliec>
@@ -348,10 +353,10 @@ if(COLLIE_ENABLE_LLVM)
             s142_reject_closure_shadow_arr_elem
             s142_reject_closure_shadow_class
             s142_reject_closure_shadow_subclass
-            s143_reject_dyn_scope_method_read
-            s143_reject_dyn_scope_ctor_read
-            s143_reject_dyn_scope_dispatch_arm
-            s143_reject_dyn_scope_base_call
+            s145_reject_dyn_scope_method_cross_rep
+            s145_reject_dyn_scope_method_tuple_slot
+            s145_reject_dyn_scope_method_partial_wrap
+            s145_reject_dyn_scope_indirect_cross_rep
             s143_reject_dyn_scope_callee_name
             s143_reject_nonfunction_binding_call
             s144_reject_dyn_scope_type_mismatch

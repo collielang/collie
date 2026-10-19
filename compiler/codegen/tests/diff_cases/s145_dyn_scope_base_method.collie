@@ -1,0 +1,21 @@
+// s145_dyn_scope_base_method：base.方法 的父类体读/写全局，调用侧块内同名遮蔽（t195，S142）
+// 解释器把 base.show() 同样当作在调用点链上求值的调用；父类体写全局时落在调用点那份绑定
+integer g = 1;
+class P {
+    public function show() none { print("g", g); }
+    public function bump() none { g = g + 3; print("bump", g); }
+}
+class C extends P {
+    public function run() none {
+        {
+            integer g = 7;
+            base.show();
+            base.bump();
+            print("inner", g);
+        }
+        print("outer", g);
+    }
+}
+C c = new C();
+c.run();
+print("top g", g);

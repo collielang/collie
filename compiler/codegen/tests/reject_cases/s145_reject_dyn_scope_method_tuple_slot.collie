@@ -1,0 +1,12 @@
+// s145_reject_dyn_scope_method_tuple_slot：方法调用点的遮蔽绑定是静态解构 Tuple（t195，S142）
+// 解释器实测 `m (a: 1, b: 2)`：tuple 变量无单槽存储（按名字解构成多份），搬运覆盖不了
+integer g = 1;
+class C {
+    public function show() none { print("m", g); }
+}
+C c = new C();
+{
+    Tuple g = (a: 1, b: 2);
+    print("t", g.a);
+    c.show();
+}

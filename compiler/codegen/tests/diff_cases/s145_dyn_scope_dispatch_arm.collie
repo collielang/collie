@@ -1,0 +1,18 @@
+// s145_dyn_scope_dispatch_arm：object 接收者的动态分派臂读全局，调用点块内遮蔽（t195，S142）
+// 分派臂与直调共用同一条调用点链语义：两臂（A/B）都要在各自臂里搬运
+integer g = 1;
+class A {
+    public function show() none { print("A g", g); }
+}
+class B {
+    public function show() none { print("B g", g); }
+}
+object o = new A();
+{
+    integer g = 5;
+    o.show();
+    o = new B();
+    o.show();
+    print("block g", g);
+}
+print("top g", g);

@@ -1,0 +1,15 @@
+// s145_dyn_scope_method_to_function（t195，S142）：方法体调全局函数，被调函数读同一被遮蔽全局
+// 方法调用点与函数调用点在同一条动态 extent 闭包内，搬运一次即覆盖闭包内全部经全局槽的读
+integer g = 1;
+function helper() none { print("helper", g); }
+class C {
+    public function show() none { helper(); }
+}
+C c = new C();
+{
+    integer g = 42;
+    c.show();
+    helper();
+    print("block", g);
+}
+print("top", g);

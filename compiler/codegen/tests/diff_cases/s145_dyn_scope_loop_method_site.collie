@@ -1,0 +1,18 @@
+// s145_dyn_scope_loop_method_site（t195，S142）：循环内每轮遮蔽的方法调用点 + 方法体读数组位全局
+// stash 落在调用帧 entry alloca，跨轮复用同一块内存（每轮 enter 先覆写）
+array bag = [1, "x"];
+integer g = 1;
+class C {
+    public function show() none { print("s", g, bag[1]); }
+    public function push(v integer) none { bag[0] = v; print("push", g); }
+}
+C c = new C();
+for (integer i = 0; i < 3; i = i + 1) {
+    {
+        integer g = i * 10;
+        c.show();
+        c.push(i);
+    }
+    print("after", g);
+}
+print("top", g, bag[0], bag[1]);

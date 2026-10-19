@@ -1,0 +1,19 @@
+// s145_dyn_scope_base_ctor_delegate：base() 委托构造器读/写全局，new 点块内同名遮蔽（t195，S142）
+// 委托构造走同一条调用点链：实测 new C() 得 `P ctor 15` / `block 15` / `top 1`
+integer g = 1;
+class P {
+    public integer v = 0;
+    public P() {
+        g = g + 10;
+        print("P ctor", g);
+    }
+}
+class C extends P {
+    public C() : base() { }
+}
+{
+    integer g = 5;
+    C c = new C();
+    print("block", g);
+}
+print("top", g);

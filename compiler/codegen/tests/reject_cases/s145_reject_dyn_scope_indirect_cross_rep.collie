@@ -1,0 +1,10 @@
+// s145_reject_dyn_scope_indirect_cross_rep：间接读 + 跨表示遮蔽（t195，S142）
+// 解释器实测 `m s`：被调体 outer 自身不读 g，闭包内的 helper 经全局 integer 槽读它；
+// 调用点以 string 遮蔽 → 闭包判定命中跨表示，整点保守拒编
+integer g = 1;
+function helper() none { print("m", g); }
+function outer() none { helper(); }
+{
+    string g = "s";
+    outer();
+}

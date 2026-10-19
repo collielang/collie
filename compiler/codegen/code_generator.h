@@ -586,40 +586,58 @@ private:
     /// 二者皆无即 tuple 解构槽组下标。同一份代码在两端取到同一值当且仅当身份相同。
     static std::string var_identity(const CGVar& v);
 
-    /// @brief 调用点遮蔽接管的一次搬运（t194/S141）：全局槽与被调用点最内层同名
-    /// 槽的地址及二者共同的 LLVM 槽型（表示全等故同型），stash 为调用帧里的备份位
-    struct DynShadowCell {
+    /// @brief 调用点遮蔽接管的一次搬运候选（t194/S141，t195/S142 改收尾落地）：
+    /// 全局槽与被调用点最内层同名槽的地址、二者共同的 LLVM 槽型（表示全等故同型），
+    /// 连同两侧身份——收尾判定按动态 extent 闭包确认「闭包内该名的全部登记身份只落在
+    /// 这两份之内」且该名未被任一可达体捕获后，才在记录下的那个调用前后真的搬。
+    struct DynShadowPlan {
+        std::string name;
+        std::string site_id;   // 调用点最内层绑定身份
+        std::string global_id; // 全局层绑定身份
         llvm::Value* global_slot = nullptr;
         llvm::Value* local_slot = nullptr;
         llvm::Type* ty = nullptr;
-        llvm::Value* stash = nullptr; // enter 时建 entry alloca
     };
 
-    /// @brief 调用点登记（t193/S140 拒编判定 + t194/S141 遮蔽接管）：嵌套调用点
-    /// （scopes_.size() > 1，即在函数/方法体内或顶层块内）记下「调用点链上逐名最内层
-    /// 绑定的身份」快照与被调记录指针，交生成收尾交叉判定。顶层直调的链只有全局层，
-    /// 两端同序解析，无需登记。
-    /// allow_wrap（t194）为真的调用点（当前仅函数直调）对「被调体确经全局层
-    /// 解析 + 调用点最内层同名绑定与之表示全等 + 该名不在被调捕获表」的每个名字返回
-    /// 一对搬运单元，调用方据此在 CreateCall 前后做 callee-save/caller-restore；
-    /// 不满足者仍由收尾判定拒编。接管按名进行：被调体此刻尚未生成完毕（自递归/体内
-    /// 前向调用）也按已知集接管，体后续才第一次记到的冲突名不在放行集里，照旧拒编。
-    std::vector<DynShadowCell> note_dyn_call_site(const CGFunction& callee,
-                                                  const std::string& callee_name,
-                                                  size_t line, size_t column,
-                                                  bool allow_wrap);
+    /// @brief 调用点登记（t193/S140 拒编判定 + t194/S141、t195/S142 遮蔽接管）：
+    /// 嵌套调用点（scopes_.size() > 1，即在函数/方法体内或顶层块内）记下「调用点链上
+    /// 逐名最内层绑定的身份」快照、可搬运的名字候选与被调记录指针，并把 caller→callee
+    /// 记入 dyn_edges_，交生成收尾交叉判定。顶层直调的链只有全局层，两端同序解析，
+    /// 无需登记。
+    /// 判定用可达集而非被调体直接集（t195）：被调体自身不读该名、但它调用的体读时，
+    /// 解释器同样在调用点遮蔽下取到内层那份，只比直接集会静默错编。搬运不在这里落地：
+    /// 被调体此刻可能尚未生成完毕（体内前向调用、方法单态化副本按类表序生成），按已知
+    /// 集就搬会漏掉晚出现的第三种身份而静默错编，故此处只登记候选，交
+    /// apply_dyn_scope_shadow 在闭包完整后统一判定并插 IR。
+    void note_dyn_call_site(const CGFunction& callee,
+                            const std::string& callee_name, llvm::CallInst* call,
+                            size_t line, size_t column);
 
-    /// @brief 遮蔽接管的前/后半（t194/S141）：解释器动态作用域下被调体读到/写到的
-    /// 是调用点那份绑定，产物按声明点静态解析只认全局槽，故在调用前把全局槽暂存、
-    /// 写入调用点绑定值，调用后把全局槽（被调体可能已改写）回写进调用点绑定、再还原
-    /// 全局槽——动态期（extent）内其它被调体经同一全局槽自然取到遮蔽值（传递性免费）。
-    void enter_dyn_scope_shadow(std::vector<DynShadowCell>& cells);
-    void exit_dyn_scope_shadow(const std::vector<DynShadowCell>& cells);
+    /// @brief 动态 extent 闭包（t195/S142）：沿 dyn_edges_ 从 start 传递收集可达的
+    /// 被调体（含 start 自身、去重）与它们登记的全部全局层引用（按 名+id 去重、
+    /// 按名升序再按 id 升序）。同一名字可能在不同体里解析到不同链底绑定（t91 的
+    /// 拷贝），故同名的多个 id 都要收集，接管判定据全集而非单点。
+    void collect_dyn_closure(const CGFunction* start,
+                             std::vector<const CGFunction*>& nodes,
+                             std::vector<CGFunction::OuterRead>& reads) const;
 
-    /// @brief 动态作用域遮蔽守卫的收尾判定（t193/S140）：全部体生成完毕后，
-    /// 逐登记项比对「被调体的全局层引用」与该调用点同名最内层绑定的身份，身份不同即
-    /// 保守拒编不错编——解释器按调用点链解析该名字（取到内层那份不同的存储/另一个
-    /// 函数、或撞见同名非函数绑定而运行期报错），产物却取链底那份，静默错编。
+    /// @brief 遮蔽接管的落地（t194/S141，t195/S142 移到生成收尾）：逐登记调用点取
+    /// 动态 extent 闭包，对每个搬运候选判定「闭包内该名的全部身份只落在 {全局那份,
+    /// 调用点这份} 之内、确有体经全局那份解析、且该名未被任一可达体捕获」，成立才在
+    /// 该点的 CreateCall 前后插入搬运并把名字记入放行集。
+    /// 解释器动态作用域下被调体读到/写到的是调用点那份绑定，产物按声明点静态解析只认
+    /// 全局槽，故调用前把全局槽暂存、写入调用点绑定值，调用后把全局槽（被调体可能已
+    /// 改写）回写进调用点绑定、再还原全局槽——动态期（extent）内其它被调体经同一全局
+    /// 槽自然取到遮蔽值。
+    void apply_dyn_scope_shadow();
+
+    /// @brief 动态作用域遮蔽守卫的收尾判定（t193/S140，t195/S142 改按可达闭包）：
+    /// 全部体生成完毕后，沿 dyn_edges_ 取被调体的传递闭包，逐登记项比对「动态 extent
+    /// 内任一体的全局层引用」与该调用点同名最内层绑定的身份，身份不同且该名字未被
+    /// 本点接管即保守拒编不错编——解释器按调用点链解析该名字（取到内层那份不同的
+    /// 存储/另一个函数、或撞见同名非函数绑定而运行期报错），产物却取链底那份，静默错编。
+    /// 用闭包而非被调体直接集：被调体不读该名、但其调用的体读时同样在动态 extent 内
+    /// 撞上调用点遮蔽（探针 t195_h1/p8 实证旧直接集会静默错编）。
     void check_dyn_scope_reads();
 
     /// @brief 作用域守卫（t130）：构造压栈、析构出栈，配合 scope_stack_ 维护声明作用域；
@@ -1103,11 +1121,17 @@ private:
         const CGFunction* callee = nullptr;
         std::string callee_name;
         std::vector<std::pair<std::string, std::string>> shadowed; // 名→最内层绑定身份，按名升序
+        std::vector<DynShadowPlan> plans; // 表示全等、两侧皆单槽变量的候选，按名升序
+        llvm::CallInst* call = nullptr;   // 搬运 IR 的落地位置（收尾按闭包判定后插入）
         std::vector<std::string> wrapped; // 已做遮蔽接管的名字（t194），收尾判定对其放行
         size_t line = 0;
         size_t column = 0;
     };
     std::vector<DynCallSite> dyn_call_sites_;
+    /// 体内调用图的可达边（t195/S142）：caller（正在生成体的函数/方法记录）→ 该体内
+    /// 每个嵌套调用点的 callee。收尾判定与被调点的接管都沿这些边取传递闭包，
+    /// 覆盖「被调体自身不读该名、但其调用的体读」的间接遮蔽面
+    std::unordered_map<const CGFunction*, std::vector<const CGFunction*>> dyn_edges_;
     /// 条件发射区深度（t117）：uninit_snapshot 各调用点配 CondDepthGuard RAII
     /// 自增自减（C++ 栈帧作用域 == 区内发射作用域，区末无用户语句发射）——
     /// tuple 换形状重赋在区内的形状运行期才定，区外读按生成时形状解码

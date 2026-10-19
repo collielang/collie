@@ -767,6 +767,7 @@ void CodeGenerator::generate(const std::vector<std::unique_ptr<Stmt>>& statement
 
     // 动态作用域遮蔽守卫（t193/S140）：全部体生成完毕、outer_reads 已完整，
     // 逐嵌套调用点判定「被调体的全局层引用名」是否被调用点链上的同名绑定遮蔽
+    apply_dyn_scope_shadow();
     check_dyn_scope_reads();
 
     // verifyModule 门禁：生成的 IR 非法即报错，不产出坏模块
@@ -1559,12 +1560,9 @@ void CodeGenerator::visitCall(const CallExpr& expr) {
                 }
                 args.push_back(cv->slot);
             }
-            std::vector<DynShadowCell> cells = note_dyn_call_site(
-                *info, fname, expr.paren().line(), expr.paren().column(),
-                /*allow_wrap=*/true);
-            enter_dyn_scope_shadow(cells);
             llvm::CallInst* call = builder_.CreateCall(info->fn, args);
-            exit_dyn_scope_shadow(cells);
+            note_dyn_call_site(*info, fname, call, expr.paren().line(),
+                               expr.paren().column());
             // Arr 返回值 elem 记 Num 哨兵（t70：跨签名边界元素类型动态化）
             last_value_ = (info->ret_type == CGType::Void)
                               ? CGValue{nullptr, CGType::Void}
@@ -2945,8 +2943,8 @@ void CodeGenerator::visitMethodCall(const MethodCallExpr& expr) {
             sw->addCase(builder_.getInt64(sub->id), bb);
             builder_.SetInsertPoint(bb);
             const CGMethod& m = sub->instances.at(sub->dispatch.at(name));
-            note_dyn_call_site(m, name, line, column, /*allow_wrap=*/false);
-            llvm::Value* call = builder_.CreateCall(m.fn, args);
+            auto* call = builder_.CreateCall(m.fn, args);
+            note_dyn_call_site(m, name, call, line, column);
             incoming.emplace_back(builder_.GetInsertBlock(), call);
             builder_.CreateBr(merge_bb);
         }
@@ -3047,8 +3045,9 @@ void CodeGenerator::visitMethodCall(const MethodCallExpr& expr) {
             llvm::Value* result = nullptr;
             if (lone_tree) {
                 // 单类树：动态类必为静态类，直调零开销（现状保持）
-                note_dyn_call_site(info, name, line, column, /*allow_wrap=*/false);
-                result = builder_.CreateCall(info.fn, args);
+                auto* lone_call = builder_.CreateCall(info.fn, args);
+                note_dyn_call_site(info, name, lone_call, line, column);
+                result = lone_call;
             } else {
                 // 读头部类 id（struct 元素 0，偏移 0 即对象指针本身）后
                 // switch：case = 各定义者，default = 陷阱（t103：downcast 放
@@ -3072,8 +3071,8 @@ void CodeGenerator::visitMethodCall(const MethodCallExpr& expr) {
                     sw->addCase(builder_.getInt64(sub->id), bb);
                     builder_.SetInsertPoint(bb);
                     const CGMethod& m = sub->instances.at(sub->dispatch.at(name));
-                    note_dyn_call_site(m, name, line, column, /*allow_wrap=*/false);
-                    llvm::Value* call = builder_.CreateCall(m.fn, args);
+                    auto* call = builder_.CreateCall(m.fn, args);
+                    note_dyn_call_site(m, name, call, line, column);
                     incoming.emplace_back(builder_.GetInsertBlock(), call);
                     builder_.CreateBr(merge_bb);
                 }
@@ -3182,8 +3181,8 @@ void CodeGenerator::visitMethodCall(const MethodCallExpr& expr) {
             sw->addCase(builder_.getInt64(sub->id), bb);
             builder_.SetInsertPoint(bb);
             const CGMethod& m = sub->instances.at(sub->dispatch.at(name));
-            note_dyn_call_site(m, name, line, column, /*allow_wrap=*/false);
-            llvm::Value* call = builder_.CreateCall(m.fn, args);
+            auto* call = builder_.CreateCall(m.fn, args);
+            note_dyn_call_site(m, name, call, line, column);
             incoming.emplace_back(builder_.GetInsertBlock(), call);
             builder_.CreateBr(merge_bb);
         }
@@ -3902,8 +3901,8 @@ void CodeGenerator::visitNew(const NewExpr& expr) {
             call_args.push_back(coerce_call_arg(args[i], ctor.param_types[i],
                                                 ctor.param_cls[i], line, column));
         }
-        note_dyn_call_site(ctor, name, line, column, /*allow_wrap=*/false);
-        builder_.CreateCall(ctor.fn, call_args);
+        auto* ctor_call = builder_.CreateCall(ctor.fn, call_args);
+        note_dyn_call_site(ctor, name, ctor_call, line, column);
     }
     last_value_ = {obj, CGType::Obj, CGType::Int, name};
 }
@@ -3954,8 +3953,8 @@ void CodeGenerator::visitBaseCall(const BaseCallExpr& expr) {
         args.push_back(coerce_call_arg(a, ctor.param_types[i],
                                        ctor.param_cls[i], line, column));
     }
-    note_dyn_call_site(ctor, dcls.super, line, column, /*allow_wrap=*/false);
-    builder_.CreateCall(ctor.fn, args);
+    auto* base_ctor_call = builder_.CreateCall(ctor.fn, args);
+    note_dyn_call_site(ctor, dcls.super, base_ctor_call, line, column);
     last_value_ = {nullptr, CGType::Void}; // 解释器固定返 none
 }
 void CodeGenerator::visitBaseMethodCall(const BaseMethodCallExpr& expr) {
@@ -3991,8 +3990,8 @@ void CodeGenerator::visitBaseMethodCall(const BaseMethodCallExpr& expr) {
         args.push_back(coerce_call_arg(a, info.param_types[i],
                                        info.param_cls[i], line, column));
     }
-    note_dyn_call_site(info, name, line, column, /*allow_wrap=*/false);
     llvm::CallInst* call = builder_.CreateCall(info.fn, args);
+    note_dyn_call_site(info, name, call, line, column);
     // Arr 返回值 elem 记 Num 哨兵（t70，同 visitCall）
     last_value_ = (info.ret_type == CGType::Void)
                       ? CGValue{nullptr, CGType::Void}
@@ -5181,8 +5180,8 @@ void CodeGenerator::emit_mismatched_dispatch(
                                            m.param_types[i], m.param_cls[i],
                                            line, column));
         }
-        note_dyn_call_site(m, name, line, column, /*allow_wrap=*/false);
-        llvm::Value* call = builder_.CreateCall(m.fn, args);
+        auto* call = builder_.CreateCall(m.fn, args);
+        note_dyn_call_site(m, name, call, line, column);
         // 返回值按该臂声明类型打框：Void → tag 10 空位（t175，对齐解释器
         // 无显式 return 即 Value::none）；Arr 位带内层数组 ptr、Obj 位带实例 ptr
         if (m.ret_type != CGType::Void) {
@@ -5715,13 +5714,65 @@ void CodeGenerator::note_outer_read(const std::string& name, int layer,
     current_cgf_->outer_reads.push_back({name, id});
 }
 
-std::vector<CodeGenerator::DynShadowCell>
-CodeGenerator::note_dyn_call_site(const CGFunction& callee,
-                                  const std::string& callee_name, size_t line,
-                                  size_t column, bool allow_wrap) {
+void CodeGenerator::collect_dyn_closure(
+    const CGFunction* start, std::vector<const CGFunction*>& nodes,
+    std::vector<CGFunction::OuterRead>& reads) const {
+    // 沿调用图取传递闭包（t195/S142）：递归/互递归由 visited 收敛
+    std::vector<const CGFunction*> stack;
+    stack.push_back(start);
+    while (!stack.empty()) {
+        const CGFunction* node = stack.back();
+        stack.pop_back();
+        bool seen = false;
+        for (const CGFunction* kept : nodes) {
+            if (kept == node) {
+                seen = true;
+                break;
+            }
+        }
+        if (seen) {
+            continue;
+        }
+        nodes.push_back(node);
+        for (const CGFunction::OuterRead& read : node->outer_reads) {
+            bool dup = false;
+            for (const CGFunction::OuterRead& kept : reads) {
+                if (kept.name == read.name && kept.id == read.id) {
+                    dup = true;
+                    break;
+                }
+            }
+            if (!dup) {
+                reads.push_back(read);
+            }
+        }
+        auto edges = dyn_edges_.find(node);
+        if (edges != dyn_edges_.end()) {
+            for (const CGFunction* next : edges->second) {
+                stack.push_back(next);
+            }
+        }
+    }
+    std::sort(reads.begin(), reads.end(),
+              [](const CGFunction::OuterRead& a, const CGFunction::OuterRead& b) {
+                  if (a.name != b.name) {
+                      return a.name < b.name;
+                  }
+                  return a.id < b.id;
+              });
+}
+
+void CodeGenerator::note_dyn_call_site(const CGFunction& callee,
+                                       const std::string& callee_name,
+                                       llvm::CallInst* call, size_t line,
+                                       size_t column) {
     // 调用点在顶层（链只有全局层）时两端解析序一致，探针实证双端同值，无须登记
     if (scopes_.size() <= 1) {
-        return {};
+        return;
+    }
+    // 可达边登记（t195/S142）：与被调体的直接引用集无关，任何体内调用点都要进闭包
+    if (current_cgf_ != nullptr) {
+        dyn_edges_[current_cgf_].push_back(&callee);
     }
     // 逐名取**最内层**绑定：解释器的 env 查找正是由内向外首个命中，同名只留第一个
     std::vector<std::pair<std::string, const CGVar*>> innermost;
@@ -5740,7 +5791,7 @@ CodeGenerator::note_dyn_call_site(const CGFunction& callee,
         }
     }
     if (innermost.empty()) {
-        return {};
+        return;
     }
     std::vector<std::pair<std::string, std::string>> shadowed;
     shadowed.reserve(innermost.size());
@@ -5748,104 +5799,148 @@ CodeGenerator::note_dyn_call_site(const CGFunction& callee,
         shadowed.emplace_back(kept.first, var_identity(*kept.second));
     }
     std::sort(shadowed.begin(), shadowed.end());
-    DynCallSite site{&callee, callee_name, std::move(shadowed), {}, line, column};
 
-    // 遮蔽接管（t194/S141）：解释器动态作用域下被调体读写的是调用点那份绑定，产物
-    // 按声明点静态解析只认全局槽。放行判据四重——① 该名字确被登记为被调体的全局层
-    // 引用且链底那份正是 scopes_[0] 的同一绑定（id 比对，同 t193）；② 调用点最内层
-    // 绑定与全局绑定是两份**单槽变量存储**（函数绑定/tuple 解构槽/无槽皆不接管）；
-    // ③ 八字段表示全等（slot_rep_equal），双向搬运无须类型转换，体内全部已生成解码
-    // 与写守卫在两槽上逐位等价；④ 该名不在被调捕获表（捕获按引用共享宿主单元，接管会
-    // 与 t192 的传槽路径争同一份存储）。
-    // 任一不满足即维持 t193 的保守拒编（收尾判定据 wrapped 放行已接管的名字）。
-    // 被调体此刻尚未生成完毕（自递归/体内前向调用）也按当前已知的全局引用集接管：
-    // outer_reads 按名去重，接管一名即覆盖该名的全部读写；若体后续才第一次记到另一个
-    // 冲突名，它不在 wrapped 里，收尾判定照旧拒编，不存在「接了一半」的静默错编中间态。
-    std::vector<DynShadowCell> cells;
-    if (allow_wrap) {
-        for (const CGFunction::OuterRead& read : callee.outer_reads) {
-            auto it = std::lower_bound(site.shadowed.begin(), site.shadowed.end(),
-                                       read.name,
-                                       [](const std::pair<std::string, std::string>& e,
-                                          const std::string& name) {
-                                           return e.first < name;
-                                       });
-            if (it == site.shadowed.end() || it->first != read.name ||
-                it->second == read.id) {
-                continue; // 无同名遮蔽，或遮蔽的就是同一份存储
-            }
-            const CGVar* local = nullptr;
-            for (const auto& kept : innermost) {
-                if (kept.first == read.name) {
-                    local = kept.second;
-                    break;
+    DynCallSite site;
+    site.callee = &callee;
+    site.callee_name = callee_name;
+    site.shadowed = std::move(shadowed);
+    site.call = call;
+    site.line = line;
+    site.column = column;
+
+    // 遮蔽接管的候选登记（t194/S141，t195/S142 起适用于全部调用点类型：函数直调、
+    // 方法/构造器直调、动态分派臂、base 委托）：解释器动态作用域下被调体读写的是
+    // 调用点那份绑定，产物按声明点静态解析只认全局槽。此处只登记「两侧皆单槽变量
+    // 存储（函数绑定/tuple 解构槽/无槽皆不接管）+ 八字段表示全等（slot_rep_equal，
+    // 双向搬运无须类型转换，体内全部已生成解码与写守卫在两槽上逐位等价）+ 遮蔽的
+    // 确实不是全局那一份存储」的名字。闭包侧的三条判据（该名的全部登记身份只落在
+    // 「全局那份」与「调用点这份」两种身份之内——前者靠搬运取到遮蔽值、后者本就直读
+    // 调用点那份，出现第三种身份即一次搬运覆盖不了；确有体经全局那份解析；该名不在
+    // 任一可达体的捕获表内，捕获按引用共享宿主单元，接管会与 t192 的传槽路径争同一份
+    // 存储）交 apply_dyn_scope_shadow 在全体生成完毕后判定：此刻被调体可能尚未生成
+    // （体内前向调用、方法单态化副本按类表序生成），先按已知集落地会漏掉晚出现的
+    // 第三种身份而静默错编。
+    for (const auto& kept : innermost) {
+        const std::string& name = kept.first;
+        auto git = scopes_[0].find(name);
+        if (git == scopes_[0].end()) {
+            continue; // 全局层无该绑定：链底本就取调用点这份，两端同序
+        }
+        const CGVar& global = git->second;
+        const CGVar& local = *kept.second;
+        const std::string global_id = var_identity(global);
+        const std::string site_id = var_identity(local);
+        if (site_id == global_id) {
+            continue; // 遮蔽的就是全局那一份存储：两端取到同一值
+        }
+        if (global.type == CGType::Void || global.slot == nullptr ||
+            !global.fn_key.empty() || local.slot == nullptr ||
+            !local.fn_key.empty() || !slot_rep_equal(global, local)) {
+            continue;
+        }
+        site.plans.push_back({name, site_id, global_id, global.slot, local.slot,
+                              llvm_type_of(global.type)});
+    }
+    std::sort(site.plans.begin(), site.plans.end(),
+              [](const DynShadowPlan& a, const DynShadowPlan& b) {
+                  return a.name < b.name;
+              });
+    dyn_call_sites_.push_back(std::move(site));
+}
+
+void CodeGenerator::apply_dyn_scope_shadow() {
+    // 遮蔽接管的落地（t195/S142）：全部体生成完毕后闭包才完整，据 closed 判据
+    // 决定是否真的搬，成立才在该调用的前后插入 callee-save/caller-restore。
+    // stash 落调用帧 entry 块 alloca：循环/分支内的调用点每次进出各执行一遍，同一块
+    // 内存复用不影响正确性（enter 侧先覆写）。
+    for (DynCallSite& site : dyn_call_sites_) {
+        if (site.plans.empty() || site.call == nullptr ||
+            site.call->getNextNode() == nullptr) {
+            continue;
+        }
+        std::vector<const CGFunction*> nodes;
+        std::vector<CGFunction::OuterRead> reads;
+        collect_dyn_closure(site.callee, nodes, reads);
+        std::vector<const DynShadowPlan*> active;
+        for (const DynShadowPlan& plan : site.plans) {
+            bool covered = true;
+            bool needs_swap = false;
+            for (const CGFunction::OuterRead& read : reads) {
+                if (read.name != plan.name) {
+                    continue;
                 }
+                if (read.id == plan.site_id) {
+                    continue; // 该体本就直读调用点这份绑定，搬运不影响它
+                }
+                if (read.id == plan.global_id) {
+                    needs_swap = true;
+                    continue;
+                }
+                covered = false; // 第三种身份：一次搬运覆盖不了
+                break;
             }
-            auto git = scopes_[0].find(read.name);
-            if (local == nullptr || git == scopes_[0].end()) {
-                continue;
-            }
-            CGVar& global = git->second;
-            if (read.id != var_identity(global) || global.type == CGType::Void ||
-                global.slot == nullptr || !global.fn_key.empty() ||
-                local->slot == nullptr || !local->fn_key.empty() ||
-                !slot_rep_equal(global, *local)) {
+            if (!covered || !needs_swap) {
                 continue;
             }
             bool captured = false;
-            for (const CGFunction::Capture& cap : callee.captures) {
-                if (cap.name == read.name) {
-                    captured = true;
+            for (const CGFunction* node : nodes) {
+                for (const CGFunction::Capture& cap : node->captures) {
+                    if (cap.name == plan.name) {
+                        captured = true;
+                        break;
+                    }
+                }
+                if (captured) {
                     break;
                 }
             }
             if (captured) {
                 continue;
             }
-            cells.push_back(
-                DynShadowCell{global.slot, local->slot, llvm_type_of(global.type),
-                              nullptr});
-            site.wrapped.push_back(read.name);
+            active.push_back(&plan);
+            site.wrapped.push_back(plan.name);
         }
-    }
-    std::sort(site.wrapped.begin(), site.wrapped.end());
-    dyn_call_sites_.push_back(std::move(site));
-    return cells;
-}
-
-void CodeGenerator::enter_dyn_scope_shadow(std::vector<DynShadowCell>& cells) {
-    // 调用前：全局槽现值备份到调用帧、调用点最内层绑定值写入全局槽（t194/S141）。
-    // stash 落 entry 块 alloca：循环/分支内的调用点每次进出各执行一遍，同一块内存
-    // 复用不影响正确性（每次 enter 先覆写）
-    for (DynShadowCell& cell : cells) {
-        cell.stash = create_entry_alloca(cell.ty, "dynscope.stash");
-        llvm::Value* cur =
-            builder_.CreateLoad(cell.ty, cell.global_slot, "dynscope.saved");
-        builder_.CreateStore(cur, cell.stash);
-        llvm::Value* shadow =
-            builder_.CreateLoad(cell.ty, cell.local_slot, "dynscope.shadow");
-        builder_.CreateStore(shadow, cell.global_slot);
-    }
-}
-
-void CodeGenerator::exit_dyn_scope_shadow(const std::vector<DynShadowCell>& cells) {
-    // 调用后：全局槽（被调体可能已改写）回写调用点绑定，再还原全局槽——解释器侧
-    // 被调体对动态名的赋值正落在调用点那份绑定上（探针 t194_p2/p3/p4/p5 实证）
-    for (const DynShadowCell& cell : cells) {
-        llvm::Value* now =
-            builder_.CreateLoad(cell.ty, cell.global_slot, "dynscope.now");
-        builder_.CreateStore(now, cell.local_slot);
-        llvm::Value* saved =
-            builder_.CreateLoad(cell.ty, cell.stash, "dynscope.restore");
-        builder_.CreateStore(saved, cell.global_slot);
+        if (active.empty()) {
+            continue;
+        }
+        std::sort(site.wrapped.begin(), site.wrapped.end());
+        llvm::Function* fn = site.call->getFunction();
+        llvm::BasicBlock& entry = fn->getEntryBlock();
+        llvm::IRBuilder<> alloca_builder(&entry, entry.begin());
+        llvm::IRBuilder<> before(site.call);
+        llvm::IRBuilder<> after(site.call->getNextNode());
+        for (const DynShadowPlan* plan : active) {
+            llvm::Value* stash =
+                alloca_builder.CreateAlloca(plan->ty, nullptr, "dynscope.stash");
+            // 调用前：全局槽现值备份进调用帧，再把调用点最内层同名绑定的值写入全局槽
+            llvm::Value* cur =
+                before.CreateLoad(plan->ty, plan->global_slot, "dynscope.saved");
+            before.CreateStore(cur, stash);
+            llvm::Value* shadow =
+                before.CreateLoad(plan->ty, plan->local_slot, "dynscope.shadow");
+            before.CreateStore(shadow, plan->global_slot);
+            // 调用后：全局槽（被调体可能已改写）回写调用点绑定，再还原全局槽——解释器侧
+            // 被调体对动态名的赋值正落在调用点那份绑定上（探针 t194_p2/p3、t195_p1/p2）
+            llvm::Value* now =
+                after.CreateLoad(plan->ty, plan->global_slot, "dynscope.now");
+            after.CreateStore(now, plan->local_slot);
+            llvm::Value* saved =
+                after.CreateLoad(plan->ty, stash, "dynscope.restore");
+            after.CreateStore(saved, plan->global_slot);
+        }
     }
 }
 
 void CodeGenerator::check_dyn_scope_reads() {
     // 收尾判定（t193/S140）：全部体生成完毕后 outer_reads 才是完整集（体内自递归
-    // 调用点先于后续全局读发射，只有此处能一次性覆盖），逐登记项比对身份
+    // 调用点先于后续全局读发射，只有此处能一次性覆盖）；t195/S142 起沿 dyn_edges_
+    // 取被调体的传递闭包——间接读（被调体不读该名、其调用的体读）同样在动态 extent
+    // 内撞上调用点遮蔽，只比直接集会静默错编（探针 t195_h1/p8）
     for (const DynCallSite& site : dyn_call_sites_) {
-        for (const CGFunction::OuterRead& read : site.callee->outer_reads) {
+        std::vector<const CGFunction*> nodes;
+        std::vector<CGFunction::OuterRead> reads;
+        collect_dyn_closure(site.callee, nodes, reads);
+        for (const CGFunction::OuterRead& read : reads) {
             auto it = std::lower_bound(site.shadowed.begin(), site.shadowed.end(),
                                        read.name,
                                        [](const std::pair<std::string, std::string>& e,

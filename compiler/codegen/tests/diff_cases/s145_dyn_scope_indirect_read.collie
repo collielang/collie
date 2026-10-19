@@ -1,0 +1,10 @@
+// s145_dyn_scope_indirect_read（t195，S142）：被调体自身不读全局、它调用的体读
+// 解释器在调用点链上解析该名，接管判定须沿调用图取传递闭包才能覆盖这一形
+integer g = 1;
+function helper() none { print("helper", g); }
+function outer() none { helper(); }
+{
+    integer g = 42;
+    outer();
+}
+print("top", g);
