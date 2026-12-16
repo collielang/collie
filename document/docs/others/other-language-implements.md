@@ -548,6 +548,138 @@ export const expand = false
 
 
 
+### Lisp (Common Lisp)
+
+> Common Lisp is a mainstream, modern, multi-paradigm, high-performance, compiled, ANSI-standardized descendant of the long-running family of Lisp programming languages.
+- Website: https://lisp-lang.org/, https://common-lisp.net/
+- Documentation: https://lisp-lang.org/learn/, https://common-lisp.net/documentation/
+
+<details open={expand}>
+<summary>Lisp (Common Lisp) Ecosystem</summary>
+<Tabs>
+  <TabItem value="Dependency Management" label="Dependency Management" default>
+    #### Quicklisp
+
+    > Quicklisp is a library manager for Common Lisp that can download, install, and load over 1,500 libraries.
+    - Website: https://www.quicklisp.org/
+    - GitHub Repo: https://github.com/quicklisp/quicklisp-client
+  </TabItem>
+  <TabItem value="Build System" label="Build System">
+    #### ASDF
+
+    > ASDF (Another System Definition Facility) is the de facto standard build facility for Common Lisp.
+    - Website: https://asdf.common-lisp.dev/
+    - GitHub Repo: https://github.com/asdf-format/asdf
+  </TabItem>
+  <TabItem value="Implementation" label="Implementation">
+    #### SBCL
+
+    > Steel Bank Common Lisp is a high performance Common Lisp compiler.
+    - Website: https://www.sbcl.org/
+    - GitHub Repo: https://github.com/sbcl/sbcl
+  </TabItem>
+</Tabs>
+</details>
+
+
+
+### D
+
+> D is a general-purpose programming language with static typing, systems-level access, and C-like syntax. Modern convenience. Modeling power. Native efficiency.
+- Website: https://dlang.org/
+- Documentation:
+  - Language Reference: https://dlang.org/spec/spec.html
+  - D Language Tour: https://tour.dlang.org/
+  - D 语言 - 文字 (中文): https://www.w3ccoo.com/d_programming/d_programming_literals.html
+- GitHub Repo: https://github.com/dlang/dmd
+- GitHub Org: https://github.com/dlang
+
+<details open={expand}>
+<summary>D Ecosystem</summary>
+<Tabs>
+  <TabItem value="Dependency Management" label="Dependency Management" default>
+    #### DUB
+
+    > DUB is the package and build manager for D.
+    - Website: https://dub.pm/
+    - Documentation: https://dub.pm/getting_started/
+    - GitHub Repo: https://github.com/dlang/dub
+  </TabItem>
+  <TabItem value="Compiler" label="Compiler">
+    #### DMD
+
+    > The reference D compiler.
+    - Documentation: https://dlang.org/dmd.html
+    - GitHub Repo: https://github.com/dlang/dmd
+
+    #### LDC
+
+    > The LLVM-based D compiler.
+    - Website: https://ldc-developers.github.io/
+    - GitHub Repo: https://github.com/ldc-developers/ldc
+
+    #### GDC
+
+    > The GNU D Compiler, part of GCC.
+    - Website: https://gdcproject.org/
+  </TabItem>
+  <TabItem value="Standard Library" label="Standard Library">
+    #### Phobos
+
+    > The D standard library.
+    - Website: https://dlang.org/phobos/
+    - GitHub Repo: https://github.com/dlang/phobos
+  </TabItem>
+</Tabs>
+</details>
+
+
+
+### Haskell
+
+> Haskell is a purely functional programming language with static typing, lazy evaluation, and strong support for concurrency and parallelism.
+- Website: https://www.haskell.org/
+- Documentation: https://www.haskell.org/documentation/
+- GitHub Repo: https://github.com/ghc/ghc
+
+<details open={expand}>
+<summary>Haskell Ecosystem</summary>
+<Tabs>
+  <TabItem value="Dependency Management" label="Dependency Management" default>
+    Repository: https://hackage.haskell.org/
+
+    #### Cabal
+
+    > Cabal is the official build tool and package manager for Haskell.
+    - Website: https://www.haskell.org/cabal/
+    - Documentation: https://cabal.readthedocs.io/en/stable/
+    - GitHub Repo: https://github.com/haskell/cabal
+
+    #### Stack
+
+    > The Haskell Tool Stack, an alternative build tool for Haskell.
+    - Website: https://haskellstack.org/
+    - Documentation: https://docs.haskellstack.org/
+    - GitHub Repo: https://github.com/commercialhaskell/stack
+  </TabItem>
+  <TabItem value="Compiler" label="Compiler">
+    #### GHC
+
+    > The Glasgow Haskell Compiler.
+    - Website: https://www.haskell.org/ghc/
+    - GitHub Repo: https://github.com/ghc/ghc
+
+    #### GHCup
+
+    > A universal installer and version manager for the Haskell toolchain (GHC, Cabal, Stack, HLS).
+    - Website: https://www.haskell.org/ghcup/
+    - GitHub Repo: https://github.com/haskell/ghcup-hs
+  </TabItem>
+</Tabs>
+</details>
+
+
+
 ### Mojo (Modular Platform)
 
 > Powerful CPU+GPU Programming
@@ -646,6 +778,15 @@ export const expand = false
 - Website: https://calcit-lang.org/
 - GitHub Repo: https://github.com/calcit-lang/calcit/
 
+### Squirrel
+
+> Squirrel is a high level imperative, object-oriented programming language, designed to be a light-weight scripting language that fits in the size, memory bandwidth, and real-time requirements of applications like video games.
+- Website: http://squirrel-lang.org/
+- Documentation:
+  - Squirrel 3 Reference Manual: http://squirrel-lang.org/doc/squirrel3.html
+  - Squirrel 3 Standard Library Reference: http://squirrel-lang.org/doc/sqstdlib3.pdf
+- GitHub Repo: https://github.com/albertodemichelis/squirrel
+
 
 
 ## 个人练手语言
@@ -664,6 +805,15 @@ export const expand = false
 
 
 ## 新兴编程语言
+
+### Carbon
+
+> Carbon is an experimental successor to C++, designed around interoperability with C++ and large-scale migration of existing C++ codebases.
+- Website: https://docs.carbon-lang.dev/
+- Documentation:
+  - Language Design: https://docs.carbon-lang.dev/docs/design/
+  - Specification: https://docs.carbon-lang.dev/docs/spec/
+- GitHub Repo: https://github.com/carbon-language/carbon-lang
 
 ### 方舟编程语言 / ArkTS (China)
 
