@@ -140,7 +140,7 @@ export const expand = false
 ### Java
 
 - Website: https://www.java.com/, https://dev.java/
-- JDK 24 Documentation: https://docs.oracle.com/en/java/javase/24/
+- JDK 25 Documentation: https://docs.oracle.com/en/java/javase/25/
 
 <details open={expand}>
 <summary>Java Ecosystem</summary>
@@ -288,7 +288,7 @@ export const expand = false
 ### .NET Runtime
 
 > *.NET is a cross-platform runtime for cloud, mobile, desktop, and IoT apps.*
-- Documentation: docs.microsoft.com/dotnet/core/
+- Documentation: https://learn.microsoft.com/en-us/dotnet/fundamentals/
 - GitHub Repo: https://github.com/dotnet/runtime
 
 #### C#
@@ -313,7 +313,7 @@ export const expand = false
 
     > NuGet is the package manager for .NET.
     - Website: https://www.nuget.org/
-    - Documentation: https://docs.microsoft.com/nuget/
+    - Documentation: https://learn.microsoft.com/en-us/nuget/
     - GitHub Repo: https://github.com/NuGet/NuGetGallery
   </TabItem>
   <TabItem value="Build System" label="Build System">
@@ -419,7 +419,7 @@ export const expand = false
 
     > C++ package manager and build system
     - Website: https://cabinpkg.com/
-    - Documentation: https://docs.cabinpkg.com/
+    - Documentation: https://cabinpkg.com/docs/
     - GitHub Repo: https://github.com/cabinpkg/cabin
 
     #### clib
@@ -683,9 +683,9 @@ export const expand = false
 ### Mojo (Modular Platform)
 
 > Powerful CPU+GPU Programming
-- Website: https://www.modular.com/mojo
-- Documentation: https://docs.modular.com/
-- GitHub Repo: https://github.com/modular/modular
+- Website: https://mojolang.org/
+- Documentation: https://mojolang.org/docs/
+- GitHub Repo: https://github.com/modular/modular/tree/main/Mojo
 
 <details open={expand}>
 <summary>Mojo Ecosystem</summary>
@@ -727,13 +727,13 @@ export const expand = false
 ### 豫言 (China)
 
 > *一款函数式中文编程语言*
-- Website: https://yuyan-lang.github.io/yuyan/
+- Website: https://yuyan-lang.org/
 - GitHub Repo: https://github.com/yuyan-lang/yuyan
 
 ### 洛书编程语言 / LOSU (China)
 
-- Website: https://losu.tech/index-new/
-- Documentation: https://losu.tech/wiki/readme.md
+- Website: https://losu.tech/
+- Documentation: https://gitee.com/chen-chaochen/lpk/tree/master/document
 - Gitee Repo: https://gitee.com/chen-chaochen/lpk
 
 ### Z语言 (China)
@@ -745,7 +745,7 @@ export const expand = false
 ### Koral (China)
 
 > Koral 是一个专注于效率的开源编程语言，它可以帮你轻松构建跨平台软件。
-- Documentation: https://github.com/kulics/koral/blob/master/docs/book-zh/document.md
+- Documentation: https://github.com/kulics/koral/blob/master/docs/guide/document-zh.md
 - GitHub Repo: https://github.com/kulics/koral
 
 ### Deeplang (China)
@@ -819,7 +819,7 @@ export const expand = false
 
 - Documentation:
   - ArkTS 语言介绍: https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/introduction-to-arkts
-  - ArkTS（方舟编程语言）: https://developer.huawei.com/consumer/cn/doc/harmonyos-guides-V13/arkts-V13
+  - ArkTS（方舟编程语言）: https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/learning-arkts
 
 ### 仓颉 (China)
 
