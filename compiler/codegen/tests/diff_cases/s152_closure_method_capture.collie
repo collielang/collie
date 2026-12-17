@@ -1,0 +1,45 @@
+// s152_closure_method_capture：方法/构造器体内嵌套函数按引用捕获本帧形参与局部
+// t202/S149 起方法形参分配可捕获单元 id，方法体内嵌套函数与普通函数同样建立
+// 捕获原型；每个单态化副本的调用点传本帧槽地址，跨副本共享同一函数体
+class C {
+    public integer v = 0;
+    public C() {
+        integer seed = 11;
+        function cf() integer { return seed + 1; }
+        print("ctor", cf());
+    }
+    public function localRead() integer {
+        integer local = 5;
+        function f() integer { return local; }
+        local = local + 10;
+        return f();
+    }
+    public function paramWrite(start integer) integer {
+        function add(k integer) integer { return k + start; }
+        function bump() none { start = start + 3; }
+        start = start + 10;
+        bump();
+        bump();
+        return add(4);
+    }
+    public function nested() integer {
+        integer seed = 5;
+        function outer() integer {
+            function inner() integer { return seed + 1; }
+            return inner();
+        }
+        return outer();
+    }
+    public function arrAndStr(nums array, s string) string {
+        function f() integer { return nums[0] + nums[1] + len(nums); }
+        function g() string { return s + "!"; }
+        nums[0] = 100;
+        s = "late";
+        return @"sum={f()} text={g()}";
+    }
+}
+C c = new C();
+print("local", c.localRead());
+print("param", c.paramWrite(7));
+print("nested", c.nested());
+print("arrays", c.arrAndStr([1, 2, 3], "hi"));

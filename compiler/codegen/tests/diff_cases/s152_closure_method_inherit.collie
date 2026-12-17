@@ -1,0 +1,24 @@
+// s152_closure_method_inherit：继承方法单态化副本共享嵌套函数体时，各副本调用点
+// 传本帧槽地址；实例内遮蔽同名局部仍按调用点解析，object 动态分派同效
+class Animal {
+    public integer legs = 4;
+    public function run(n integer) integer {
+        integer local = n + 1;
+        function f() integer { return local * 2 + 10; }
+        {
+            integer local = 100;
+            print("inner", f());
+        }
+        local = local + 10;
+        return f();
+    }
+}
+class Dog extends Animal {
+    public integer bark = 1;
+}
+Animal a = new Animal();
+Dog d = new Dog();
+object o = new Dog();
+print("a", a.run(2));
+print("d", d.run(5));
+print("dyn", o.run(3));

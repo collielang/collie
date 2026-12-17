@@ -4585,11 +4585,11 @@ void CodeGenerator::visitFunction(const FunctionStmt& stmt) {
         return;
     }
 
-    // 闭包按引用捕获物化（t141）：仅普通函数/块作用域内的嵌套函数——宿主
-    // 非类方法（current_this_ 非空即处于方法体，其单态化副本各帧局部槽地址
-    // 不同，跨副本共享捕获 ptr 会悬垂，保守维持体内标识符不可见拒编，同 t104）。
+    // 闭包按引用捕获物化（t141）：普通函数/块作用域内的嵌套函数，以及
+    // 类方法/构造器体内嵌套函数（单态化副本各自调用点传本帧槽地址，体按
+    // 捕获形参访问，不持有宿主槽地址，故跨副本共享同一函数体安全）。
     // 须在搬迁宿主 scopes_ 之前调用：自由变量对宿主作用域的归属此刻才可得。
-    if (is_nested && current_this_ == nullptr) {
+    if (is_nested) {
         build_closure_prototype(stmt, key);
     }
 
@@ -6736,6 +6736,7 @@ void CodeGenerator::gen_method_body(const CGClass& cls, const CGMethod& method) 
                               ? CGType::Num
                               : CGType::Int,
                           method.param_cls[i - 1]};
+            binding.cell_id = next_cell_id_++; // 方法形参可被体内嵌套函数捕获
             // byte/word 形参（t99）：绑定点插范围陷阱——方法/构造器实参可为
             // 整数字面量（单签名按名解析，无顶层重载拦截），对齐解释器绑定时
             // coerce_to_declared 校验；置 bit_max 使体内重赋走赋值点陷阱

@@ -1,0 +1,12 @@
+// s152_reject_closure_method_this_capture：方法体内嵌套函数引用 this 仍拒编
+// 解释器按动态作用域在嵌套函数里仍可取到接收者 this（rc=0 打印 9），codegen 嵌套
+// 函数无隐藏 this 形参且捕获项只收本帧栈槽，故维持 "'this' outside class method"
+class C {
+    public integer v = 9;
+    public function run() integer {
+        function f() integer { return this.v; }
+        return f();
+    }
+}
+C c = new C();
+print(c.run());

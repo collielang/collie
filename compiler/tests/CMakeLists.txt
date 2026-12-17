@@ -361,7 +361,8 @@ if(COLLIE_ENABLE_LLVM)
             s151_array_dyn_elem_tuple s151_array_dyn_elem_bare_dyn
             s151_array_dyn_elem_none s151_array_dyn_closure_shadow
             s151_array_dyn_scope_homog s151_array_dyn_scope_dyn_arr_write
-            s151_array_dyn_scope_sentinel_arr_write s151_array_dyn_loop_reassign)
+            s151_array_dyn_scope_sentinel_arr_write s151_array_dyn_loop_reassign
+            s152_closure_method_capture s152_closure_method_inherit)
         add_test(NAME codegen_diff_${_case}
             COMMAND ${CMAKE_COMMAND}
                 -DCOLLIEC=$<TARGET_FILE:colliec>
@@ -374,7 +375,7 @@ if(COLLIE_ENABLE_LLVM)
 
     # 拒编门禁（t136 引入）：拒编面用例须 colliec rc=1 且 stderr 含
     # "not yet supported"（保守拒编不错编面的回归锁，禁止降差分用例迁就测试）
-    foreach(_rej s91_reject_closure_tuple_capture s91_reject_closure_method_capture
+    foreach(_rej s91_reject_closure_tuple_capture
             s120_reject_dyn_tuple_prop_assign
             s129_reject_dyn_to_tuple_reassign
             s141_reject_all_arms_arity_mismatch
@@ -409,7 +410,8 @@ if(COLLIE_ENABLE_LLVM)
             s150_reject_dyn_scope_dyn_obj_write
             s150_reject_dyn_scope_bitmax_write
             s150_reject_dyn_scope_obj_global_dyn_local
-            s150_reject_dyn_scope_global_bare_write)
+            s150_reject_dyn_scope_global_bare_write
+            s152_reject_closure_method_this_capture)
         add_test(NAME codegen_reject_${_rej}
             COMMAND ${CMAKE_COMMAND}
                 -DCOLLIEC=$<TARGET_FILE:colliec>
