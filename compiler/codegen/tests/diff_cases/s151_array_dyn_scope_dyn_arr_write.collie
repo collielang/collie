@@ -1,0 +1,8 @@
+// s151_array_dyn_scope_dyn_arr_write：object 全局 × 数组局部遮蔽被调体写入
+// t201 起数组局部为 kind 7 动态元素，写回 array 落点按运行期 tag 承载
+object g = 1;
+function show() none { g = [3, 4]; print("in", g); }
+{
+    array g = [1, 2];
+    show();
+}

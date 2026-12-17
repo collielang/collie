@@ -1,7 +1,0 @@
-// s144_reject_dyn_scope_array_elem：异质元素解码的数组位遮蔽同质数组全局（t194，S141）
-array g = [1, 2];
-function show() none { print("show", g); }
-{
-    array g = [1, "x"];
-    show();
-}

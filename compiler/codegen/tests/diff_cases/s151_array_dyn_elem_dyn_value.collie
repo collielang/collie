@@ -1,0 +1,7 @@
+// s151_array_dyn_elem_dyn_value：动态承载值（Dyn）写数组元素槽
+// t201 起数组字面量一律 kind 7 双步长 {tag,bits} 槽，tag 运行期自带，
+// 与解释器逐元素保型对齐
+array a = [7, "x", true];
+array nums = [1, 2];
+nums[0] = a[1];
+print(nums);

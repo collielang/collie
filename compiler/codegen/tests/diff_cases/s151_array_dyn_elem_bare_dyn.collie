@@ -1,0 +1,10 @@
+// s151_array_dyn_elem_bare_dyn：未定赋裸值槽读出的 Dyn 写数组元素槽
+// t201 起数组字面量统一 kind 7，Dyn 的 tag/bits 直接写入，空位可观察
+bool flag = false;
+number n;
+if (flag) {
+    n = 3;
+}
+array a = [0, 0];
+a[0] = n;
+print("1", a);

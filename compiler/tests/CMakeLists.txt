@@ -356,7 +356,12 @@ if(COLLIE_ENABLE_LLVM)
             s150_dyn_scope_xrep_obj_upcast_method s150_dyn_scope_xrep_arr_sentinel
             s150_dyn_scope_xrep_int_bitmax s150_dyn_scope_xrep_method
             s150_dyn_scope_xrep_loop s150_dyn_scope_xrep_dispatch
-            s150_dyn_scope_xrep_indirect)
+            s150_dyn_scope_xrep_indirect
+            s151_array_dyn_elem_dyn_value s151_array_dyn_elem_array
+            s151_array_dyn_elem_tuple s151_array_dyn_elem_bare_dyn
+            s151_array_dyn_elem_none s151_array_dyn_closure_shadow
+            s151_array_dyn_scope_homog s151_array_dyn_scope_dyn_arr_write
+            s151_array_dyn_scope_sentinel_arr_write s151_array_dyn_loop_reassign)
         add_test(NAME codegen_diff_${_case}
             COMMAND ${CMAKE_COMMAND}
                 -DCOLLIEC=$<TARGET_FILE:colliec>
@@ -370,18 +375,12 @@ if(COLLIE_ENABLE_LLVM)
     # 拒编门禁（t136 引入）：拒编面用例须 colliec rc=1 且 stderr 含
     # "not yet supported"（保守拒编不错编面的回归锁，禁止降差分用例迁就测试）
     foreach(_rej s91_reject_closure_tuple_capture s91_reject_closure_method_capture
-            s97_reject_dyn_to_homog_array_slot
-            s115_reject_dyn_array_slot_downgrade_in_loop
-            s117_reject_arr_elem_to_homog_domain
-            s120_reject_tuple_elem_homog_array s120_reject_dyn_tuple_prop_assign
-            s140_reject_bare_dyn_to_homog_array_slot
-            s125_reject_none_bit_homog_array
+            s120_reject_dyn_tuple_prop_assign
             s129_reject_dyn_to_tuple_reassign
             s141_reject_all_arms_arity_mismatch
             s142_reject_closure_shadow_type_mismatch
             s142_reject_closure_shadow_bit_max
             s142_reject_closure_shadow_uninit
-            s142_reject_closure_shadow_arr_elem
             s142_reject_closure_shadow_class
             s142_reject_closure_shadow_subclass
             s145_reject_dyn_scope_method_cross_rep
@@ -405,13 +404,10 @@ if(COLLIE_ENABLE_LLVM)
             s143_reject_nonfunction_binding_call
             s144_reject_dyn_scope_type_mismatch
             s144_reject_dyn_scope_tuple_slot
-            s144_reject_dyn_scope_array_elem
             s144_reject_dyn_scope_partial_wrap
             s150_reject_dyn_scope_obj_upcast_write
             s150_reject_dyn_scope_dyn_obj_write
-            s150_reject_dyn_scope_dyn_arr_concrete_write
             s150_reject_dyn_scope_bitmax_write
-            s150_reject_dyn_scope_arr_sentinel_concrete_write
             s150_reject_dyn_scope_obj_global_dyn_local
             s150_reject_dyn_scope_global_bare_write)
         add_test(NAME codegen_reject_${_rej}

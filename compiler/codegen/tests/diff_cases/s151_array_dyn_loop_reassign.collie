@@ -1,0 +1,10 @@
+// s151_array_dyn_loop_reassign：循环体内动态承载数组位整值重赋
+// t201 起数组字面量统一 kind 7 动态元素，循环回边无静态解码降级，直接替换指针
+Tuple t = true ? (a: [1, 2], b: 3) : (c: "x");
+array x = [1, 2, 3];
+for (integer i = 0; i < 1; i = i + 1) {
+    print("1", x[0]);
+    x = t.a;
+    print("2", x);
+}
+print("3", x);

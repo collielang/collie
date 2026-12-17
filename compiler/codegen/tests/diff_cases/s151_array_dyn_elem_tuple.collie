@@ -1,0 +1,6 @@
+// s151_array_dyn_elem_tuple：tuple 位写数组元素槽
+// t201 起数组字面量统一 kind 7，tuple 位按 tag 8 物化写入，逐元素保型
+Tuple t = (a: 1, b: 2);
+array nums = [1, 2];
+nums[0] = t;
+print("1", nums);

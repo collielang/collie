@@ -1874,7 +1874,7 @@ void CodeGenerator::visitAssign(const AssignExpr& expr) {
             // 降级为动态域哨兵（循环回边/全局跨函数快照两面守卫沿用），已是
             // Num（含无初始化声明 t101）则透传
             llvm::Value* ptr = dyn_to_arr_slot(v.value);
-            if (var->elem != CGType::Num) {
+            if (var->elem != CGType::Num && var->elem != CGType::Dyn) {
                 if (loops_.size() != var->loop_depth) {
                     unsupported("assigning array with different element type to '" +
                                     name + "' inside a loop",
@@ -1899,8 +1899,8 @@ void CodeGenerator::visitAssign(const AssignExpr& expr) {
             unsupported("assigning non-array value to '" + name + "'",
                         expr.name().line(), expr.name().column());
         }
-        if (var->elem == CGType::Num) {
-            // 动态 elem 槽（t70/t88）：任意元素数组透传（kind 随数组对象自带，
+        if (var->elem == CGType::Num || var->elem == CGType::Dyn) {
+            // 动态 elem 槽（t70/t88/t201）：任意元素数组透传（kind 随数组对象自带，
             // print/len/== rt 侧全 kind 覆盖；索引读按运行期 kind 产出 Dyn，t151）
         } else if (v.elem != var->elem) {
             // 异型互赋（t106）：槽 elem 降级 Num 动态域哨兵（t94 先例）——
@@ -2110,112 +2110,29 @@ void CodeGenerator::visitTuple(const TupleExpr& expr) {
 void CodeGenerator::visitTernary(const TernaryExpr& expr) { gen_ternary(expr); }
 void CodeGenerator::visitMultiMatch(const MultiMatchExpr& expr) { gen_multi_match(expr); }
 void CodeGenerator::visitArrayLiteral(const ArrayLiteralExpr& expr) {
-    // 数组字面量（t59）：语义层不追踪元素类型（一刀切 KW_ARRAY），codegen 自行
-    // 做同质推断——Int/Double 混合整体提升 Double（提升后输出与解释器一致：整值
-    // double 按整数打印），其余混合拒编不错编；空字面量元素类型记
-    // Int（print 得 []，索引必越界报错，行为与解释器一致）。
-    // 嵌套数组（t85/t89）：全 Arr 元素放行为 kind 4（槽存内层数组 ptr 位模式），
-    // 内层元素任意（bool/str/更深嵌套均可，t89 放宽）——print/==/整槽替换
-    // rt 侧全 kind 递归覆盖；内层经动态域索引读出按运行期 kind 产出 Dyn（t151）
+    // 数组字面量一律 kind 7 双步长 {tag,bits} 动态元素槽（t201）：解释器数组无
+    // 元素类型约束、逐元素保型，任何同质数组都可能被写入异质元素/空位/容器位；
+    // 静态 kind 推断在写入点只能拒编或错值。词法元素统一按 to_dyn 打 tag，读出
+    // 恒 Dyn，落既有运行期 tag 分派消费面（与函数签名/类字段数组的动态域哨兵同表示）
     const Token& bracket = expr.bracket();
     std::vector<CGValue> elements;
     elements.reserve(expr.elements().size());
-    CGType elem = CGType::Int;
-    std::string elem_cls; // 仅 elem==Obj 有意义：元素类名（t100 实例数组，复用 CGValue.cls）
     for (const auto& element : expr.elements()) {
-        CGValue v = emit(element.get());
-        if (v.type == CGType::Void) {
-            // `none` 函数返回值作数组元素（t175）：解释器数组逐元素保型可直存
-            // Kind::None（`[nop(), 1]` 打印 `[none, 1]`），此处就地盒化为 tag 10
-            // 的 Dyn 元素并入 kind 7 双步长槽；副作用已在 emit 该调用时发生
-            v = {to_dyn(v, bracket.line(), bracket.column()), CGType::Dyn};
-        }
-        if (elements.empty()) {
-            // 元素全为 tuple / 函数（t170/t171）：静态 tuple 无单值槽表示、函数
-            // 无数组 kind，直接收敛 kind 7 双步长槽（tag 8 承载堆对象位、tag 9
-            // 承载函数 ptr 位），读出即 Dyn
-            elem = (v.type == CGType::Tup || v.type == CGType::TupDyn ||
-                    v.type == CGType::Fn)
-                       ? CGType::Dyn
-                       : v.type;
-            elem_cls = v.cls;
-        } else if (v.type != elem) {
-            if (is_dyn_carrier(elem) && is_dyn_carrier(v.type)) {
-                // 异质基本类型混排（t139）+ 类实例混入（t144）+ 数值系互混与
-                // bool×tribool 互混（t159：Int/Double/Num 不再整体拍平为 Double
-                // 视图、bool/tribool 不再整体加宽为 Tri）+ 嵌套数组混入（t160：
-                // `[1, [2, 3], "x"]` 的数组位 tag 4）：收敛 elem=Dyn（运行时
-                // kind 7 双步长 {tag,bits} 槽），解锁 print/len/索引读/== 显示与
-                // 比较面；元素按运行期 tag 保型对齐解释器逐元素保型（integer i =
-                // [3, 4.5][0]、bool x = [unset, true][1] 不再因静态最宽 kind 视图
-                // 失配，标量位上的方法调用也不再答出解释器运行期报错的结果），
-                // 整值 double 省 .0 的 print 输出仍一致；实例元素 tag 5、数组元素
-                // tag 4 均存 ptr 位模式（镜像 t100 kind 5 / t85 kind 4 单数组
-                // elem_to_bits 表示），读出为 Dyn、print/toString/插值走 rt 按
-                // tag 分派（数组位递归 arr_to_str、实例位 <object>），== 经 dyn_eq
-                // 数组位递归深比较、实例位恒不等（对齐解释器 values_equal）；
-                // 后续元素经 is_dyn_scalar(Dyn)/is_dyn_carrier(Dyn) 持续吸收，
-                // 承载集（含空位 tag 10，t175）之外的元素维持拒编不错编——
-                // is_dyn_scalar 本体不收 Obj/Arr，
-                // tuple 物化处（t140）的「含数组元素」面不受本面影响
-                elem = CGType::Dyn;
-            } else {
-                unsupported("heterogeneous array literal",
-                            bracket.line(), bracket.column());
-            }
-        } else if (elem == CGType::Obj && v.cls != elem_cls) {
-            // 实例数组混合类字面量（t100 同类约束 → t119 NCA 收敛）：类不同
-            // 时求最近公共祖先——有则元素类收敛到 NCA（各元素类沿链前缀
-            // 布局兼容：字段按 NCA 偏移解码、方法按对象头 id 动态分派，与
-            // t115/t118 同规则）；无公共祖先（跨树无公共字段前缀）收敛到
-            // cls 空的动态 object 元素（t141，对齐解释器数组动态存任意实例）：
-            // print/len/== 经 rt kind 5 全承载、索引读出落空 cls → 方法调用走
-            // t133 全体定义者分派、字段访问维持拒编（无公共前缀不可静态解码）
-            const std::string nca = nearest_common_ancestor(elem_cls, v.cls);
-            elem_cls = nca; // 空串=动态 object 元素
-        }
-        elements.push_back(v);
-    }
-    if (elem == CGType::Num) {
-        // 全 Num 字面量（t90 落 double 视图 → t159 改走 kind 7）：Num 的运行期
-        // tag 静态不可判，double 槽会把整数位定宽成小数（integer i = [x, y][0]
-        // 两端分歧）；按元素保型透传 {tag,bits} 对齐解释器逐元素保型
-        elem = CGType::Dyn;
+        elements.push_back(emit(element.get()));
     }
     llvm::Value* arr = builder_.CreateCall(
         rt_arr_new_,
         {builder_.getInt64(static_cast<uint64_t>(elements.size())),
-         builder_.getInt64(static_cast<uint64_t>(arr_kind_of(elem)))},
+         builder_.getInt64(7)},
         "arrnew");
     for (size_t i = 0; i < elements.size(); ++i) {
-        CGValue v = elements[i];
-        if (elem == CGType::Dyn) {
-            // 异质动态标量写（t139）：静态标量元素打常量 tag + elem_to_bits；
-            // Num/Dyn 取运行期 num_tag/num_bits（Dyn 元素透传，支持二次物化）；
-            // Obj 元素走 else 分支常量 tag 5 + 实例 ptr 位模式（t144）
-            llvm::Value* tag = nullptr;
-            llvm::Value* bits = nullptr;
-            if (v.type == CGType::Num || v.type == CGType::Dyn) {
-                tag = num_tag(v.value);
-                bits = num_bits(v.value);
-            } else {
-                // 单点走 to_dyn：标量按 arr_kind_of、实例位 tag 5、数组位 tag 4、
-                // tuple 位 tag 8（t170 静态 tuple 先物化），与承载集判定同源
-                llvm::Value* vd = to_dyn(v, bracket.line(), bracket.column());
-                tag = num_tag(vd);
-                bits = num_bits(vd);
-            }
-            builder_.CreateCall(
-                rt_arr_set_dyn_,
-                {arr, builder_.getInt64(static_cast<uint64_t>(i)), tag, bits});
-            continue;
-        }
-        // 同质字面量（elem 与元素类型一致）：直接写单值槽（t159 后任何跨 kind
-        // 混排都收敛 kind 7，此处不再有整体加宽分支）
-        builder_.CreateCall(rt_arr_set_,
-                            {arr, builder_.getInt64(i), elem_to_bits(v)});
+        llvm::Value* vd = to_dyn(elements[i], bracket.line(), bracket.column());
+        builder_.CreateCall(
+            rt_arr_set_dyn_,
+            {arr, builder_.getInt64(static_cast<uint64_t>(i)),
+             num_tag(vd), num_bits(vd)});
     }
-    last_value_ = {arr, CGType::Arr, elem, elem_cls}; // Arr 复用 cls 记元素类名（t100）
+    last_value_ = {arr, CGType::Arr, CGType::Dyn, ""};
 }
 void CodeGenerator::visitIndex(const IndexExpr& expr) {
     // string 索引（S8 t56）/数组索引（t59）：负索引与越界报错在 collie_rt

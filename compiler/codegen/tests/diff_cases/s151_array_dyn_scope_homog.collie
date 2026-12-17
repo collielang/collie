@@ -1,0 +1,8 @@
+// s151_array_dyn_scope_homog：动态作用域遮蔽下同名数组传参
+// t201 起数组字面量统一 kind 7 动态元素，内外数组表示一致，按调用点绑定取槽
+array g = [1, 2];
+function show() none { print("show", g); }
+{
+    array g = [1, "x"];
+    show();
+}

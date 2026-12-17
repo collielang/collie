@@ -1,0 +1,7 @@
+// s151_array_dyn_elem_none：空位（`none`）写数组元素槽
+// t201 起数组字面量统一 kind 7，none 按 tag 10 写入并打印为 none
+function nop() none { }
+
+array nums = [1, 2, 3];
+nums[0] = nop();
+print(nums);

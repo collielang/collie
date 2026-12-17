@@ -1,0 +1,13 @@
+// s151_array_dyn_closure_shadow：闭包遮蔽同名数组
+// t201 起内外数组均为 kind 7 动态元素，闭包按调用点取内层数组，解码一致
+function hostArr() none {
+    array a = [1, 2];
+    function f() none {
+        print("a", a, "e", a[0]);
+    }
+    {
+        array a = [1, "x"];
+        f();
+    }
+}
+hostArr();

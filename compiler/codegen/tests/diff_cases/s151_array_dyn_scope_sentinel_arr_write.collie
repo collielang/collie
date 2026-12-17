@@ -1,0 +1,9 @@
+// s151_array_dyn_scope_sentinel_arr_write：array 全局（哨兵动态域）× 数组局部遮蔽且被写入
+// t201 起数组字面量统一 kind 7 动态元素，全局/局部数组表示一致，可写回
+function mk() array { return [1, 2]; }
+array g = mk();
+function show() none { g = [3, 4]; print("in", g); }
+{
+    array g = [5, 6];
+    show();
+}
