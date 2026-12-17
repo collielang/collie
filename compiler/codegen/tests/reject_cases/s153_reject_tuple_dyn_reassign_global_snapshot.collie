@@ -1,0 +1,8 @@
+// s153_reject_tuple_dyn_reassign_global_snapshot：顶层全局静态 Tuple 已生成
+// 函数体快照旧解构槽组后再改动态承载，旧函数体不回溯，维持拒编不错编
+Tuple q = (a: 1, b: 2);
+function show() none { print("s", q); }
+show();
+object o = (x: 9);
+q = o;
+print("new", q.x);

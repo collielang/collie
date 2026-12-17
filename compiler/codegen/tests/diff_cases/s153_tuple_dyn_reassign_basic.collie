@@ -1,0 +1,8 @@
+// s153_tuple_dyn_reassign_basic：静态解构 Tuple 变量被动态承载值重赋（t203/S150）
+// 解释器整值替换并换形状；codegen 在直线路径把该变量改写为 TupDyn 单 ptr 槽，
+// 后续 print / 命名字段访问按运行期形状动态消费
+Tuple q = (a: 1, b: 2);
+object o = (x: 9, y: "s");
+q = o;
+print("1", q);
+print("2", q.y);

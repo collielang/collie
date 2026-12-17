@@ -1,0 +1,12 @@
+// s153_tuple_dyn_reassign_tupdyn：静态 Tuple 变量被另一动态 Tuple 变量重赋
+// （函数按不同形状三目返回动态 tuple）后按运行期形状读取
+function make(flag bool) Tuple {
+    return flag ? (x: 1, y: 2) : (z: 3);
+}
+function run() none {
+    Tuple q = (a: 1);
+    Tuple r = make(true);
+    q = r;
+    print(q, q.y);
+}
+run();

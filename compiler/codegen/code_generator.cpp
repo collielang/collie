@@ -2030,8 +2030,41 @@ void CodeGenerator::visitAssign(const AssignExpr& expr) {
         return;
     }
     if (var->type == CGType::Tup) {
-        // tuple 变量重赋值（t68）：同形状逐槽写；换形状重建槽组（t117）
-        //（无初值 Tuple 槽已改 TupDyn 动态承载，t181，原 tup<0 首赋建组支退役）
+        if (v.type == CGType::TupDyn || v.type == CGType::Dyn) {
+            // 静态解构 Tuple 变量改动态承载（t203，S150）：解释器整值替换并
+            // 换形状，后续访问按运行期形状动态消费。仅直线路径可改编译期表示：
+            // 条件发射区内分支可能不执行，全局槽组被已生成函数体快照后改表示
+            // 不回溯，均拒编不错编
+            if (cond_depth_ > 0 || !loops_.empty()) {
+                unsupported("assigning dynamic tuple to '" + name +
+                                "' inside a conditional region",
+                            expr.name().line(), expr.name().column());
+            }
+            if (has_global_slot(var->tup) &&
+                (in_function_ || fn_gen_count_ != var->fn_gen_at)) {
+                unsupported("assigning dynamic tuple to global '" + name +
+                                "' across functions",
+                            expr.name().line(), expr.name().column());
+            }
+            llvm::Value* ptr =
+                v.type == CGType::Dyn ? dyn_to_tuple_slot(v.value) : v.value;
+            const std::string slot_name =
+                name + "#dyn" + std::to_string(tuple_rebuild_seq_++);
+            llvm::Value* slot =
+                create_var_slot(llvm_type_of(CGType::TupDyn), slot_name);
+            builder_.CreateStore(ptr, slot);
+            var->slot = slot;
+            var->type = CGType::TupDyn;
+            var->tup = -1;
+            var->elem = CGType::Int;
+            var->cls.clear();
+            var->uninit = false;
+            if (!llvm::isa<llvm::GlobalVariable>(slot)) {
+                var->cell_id = next_cell_id_++;
+            }
+            last_value_ = {ptr, CGType::TupDyn};
+            return;
+        }
         if (v.type != CGType::Tup) {
             unsupported("assigning non-tuple value to tuple variable '" +
                             name + "'",

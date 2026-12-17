@@ -1,0 +1,12 @@
+// s153_tuple_dyn_reassign_closure：改动态承载后的 Tuple 变量可被其后声明的
+// 嵌套函数按引用捕获（新槽为真实单槽并分配 cell_id）
+function run() none {
+    Tuple q = (a: 1, b: 2);
+    object o = (x: 9, y: "s");
+    q = o;
+    function f() none { print("c", q, q.length); }
+    f();
+    q = (k: 7, m: "v");
+    f();
+}
+run();

@@ -1,0 +1,12 @@
+// s153_tuple_dyn_reassign_shapes：函数局部静态 Tuple 经动态值换形状后继续读写，
+// 再以静态 tuple 重赋回 TupDyn 槽（动态对象已经建立，静态 tuple 物化入槽）
+function run() none {
+    Tuple q = (a: 1, b: 2);
+    object o = (x: 9, y: "s");
+    q = o;
+    print(q.length, q[0], q.x, q.y);
+    q = (z: 5);
+    print(q.z);
+    print(q);
+}
+run();

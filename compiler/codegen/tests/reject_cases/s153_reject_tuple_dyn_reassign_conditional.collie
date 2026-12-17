@@ -1,0 +1,8 @@
+// s153_reject_tuple_dyn_reassign_conditional：条件发射区内的动态 tuple 重赋
+// 可能不执行，编译期改写变量表示会让区外消费按错误形状解码，维持拒编
+Tuple q = (a: 1, b: 2);
+object o = (x: 9);
+if (1 == 1) {
+    q = o;
+}
+print(q);

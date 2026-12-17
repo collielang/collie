@@ -362,7 +362,9 @@ if(COLLIE_ENABLE_LLVM)
             s151_array_dyn_elem_none s151_array_dyn_closure_shadow
             s151_array_dyn_scope_homog s151_array_dyn_scope_dyn_arr_write
             s151_array_dyn_scope_sentinel_arr_write s151_array_dyn_loop_reassign
-            s152_closure_method_capture s152_closure_method_inherit)
+            s152_closure_method_capture s152_closure_method_inherit
+            s153_tuple_dyn_reassign_basic s153_tuple_dyn_reassign_shapes
+            s153_tuple_dyn_reassign_tupdyn s153_tuple_dyn_reassign_closure)
         add_test(NAME codegen_diff_${_case}
             COMMAND ${CMAKE_COMMAND}
                 -DCOLLIEC=$<TARGET_FILE:colliec>
@@ -377,7 +379,6 @@ if(COLLIE_ENABLE_LLVM)
     # "not yet supported"（保守拒编不错编面的回归锁，禁止降差分用例迁就测试）
     foreach(_rej s91_reject_closure_tuple_capture
             s120_reject_dyn_tuple_prop_assign
-            s129_reject_dyn_to_tuple_reassign
             s141_reject_all_arms_arity_mismatch
             s142_reject_closure_shadow_type_mismatch
             s142_reject_closure_shadow_bit_max
@@ -411,7 +412,9 @@ if(COLLIE_ENABLE_LLVM)
             s150_reject_dyn_scope_bitmax_write
             s150_reject_dyn_scope_obj_global_dyn_local
             s150_reject_dyn_scope_global_bare_write
-            s152_reject_closure_method_this_capture)
+            s152_reject_closure_method_this_capture
+            s153_reject_tuple_dyn_reassign_conditional
+            s153_reject_tuple_dyn_reassign_global_snapshot)
         add_test(NAME codegen_reject_${_rej}
             COMMAND ${CMAKE_COMMAND}
                 -DCOLLIEC=$<TARGET_FILE:colliec>
