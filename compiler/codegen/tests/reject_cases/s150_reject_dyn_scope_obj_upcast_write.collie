@@ -1,0 +1,9 @@
+// s150_reject_dyn_scope_obj_upcast_write：父类全局 × 子类局部被调体写入（只读接管不激活）
+class Animal { public integer legs = 4; }
+class Dog extends Animal { public integer bark = 1; }
+Animal g = new Animal();
+function show() none { g = new Animal(); print("in", g.legs); }
+{
+    Dog g = new Dog();
+    show();
+}

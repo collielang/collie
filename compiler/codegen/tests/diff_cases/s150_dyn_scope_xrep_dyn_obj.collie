@@ -1,0 +1,11 @@
+// s150_dyn_scope_xrep_dyn_obj：object 动态槽全局被类实例局部遮蔽的字段/方法读（t200，S147）
+// 实例局部只读（解释器类名落点不校验直存，写回拆槽守卫会多拦）。
+class Animal { public integer legs = 4; public function speak() integer { return 1; } }
+class Dog extends Animal { public integer bark = 1; public function speak() integer { return 2; } }
+object g = 1;
+function show() none { print("in", g); print("legs", g.legs); print("speak", g.speak()); }
+{
+    Dog g = new Dog();
+    show();
+}
+print("top", g);

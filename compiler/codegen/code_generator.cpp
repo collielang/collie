@@ -1854,7 +1854,7 @@ void CodeGenerator::visitAssign(const AssignExpr& expr) {
     CGVar* var = lookup_var(name, &layer);
     // 体内对全局变量的写入（t193）：解释器按调用点链解析该名字，遮蔽时写的是
     // 内层那份单元（探针实证内层读回原值、全局未变），产物却写全局槽
-    note_outer_read(name, layer, var);
+    note_outer_read(name, layer, var, true);
     if (!var) {
         unsupported("assignment to undeclared '" + name + "'",
                     expr.name().line(), expr.name().column());
@@ -5752,7 +5752,7 @@ std::string CodeGenerator::var_identity(const CGVar& v) {
 }
 
 void CodeGenerator::note_outer_read(const std::string& name, int layer,
-                                    const CGVar* var) {
+                                    const CGVar* var, bool write) {
     // 体内对**全局层**的一次解析（t193/S140）：解释器函数/方法调用在调用点环境
     // 压新作用域（interpreter.cpp:271/1548）后只绑形参，体内自由名沿调用点链由内
     // 向外解析＝动态作用域；该名被调用点链上的同名绑定遮蔽时解释器取内层那份，
@@ -5772,12 +5772,13 @@ void CodeGenerator::note_outer_read(const std::string& name, int layer,
     }
     const std::string id =
         var != nullptr ? var_identity(*var) : "fn:" + name;
-    for (const CGFunction::OuterRead& read : current_cgf_->outer_reads) {
+    for (CGFunction::OuterRead& read : current_cgf_->outer_reads) {
         if (read.name == name) {
-            return; // 同名在链底恒为同一份绑定，按名去重
+            read.written = read.written || write;
+            return; // 同名在链底恒为同一份绑定，按名去重（写标记取并）
         }
     }
-    current_cgf_->outer_reads.push_back({name, id});
+    current_cgf_->outer_reads.push_back({name, id, write});
 }
 
 void CodeGenerator::collect_dyn_closure(
@@ -5802,8 +5803,9 @@ void CodeGenerator::collect_dyn_closure(
         nodes.push_back(node);
         for (const CGFunction::OuterRead& read : node->outer_reads) {
             bool dup = false;
-            for (const CGFunction::OuterRead& kept : reads) {
+            for (CGFunction::OuterRead& kept : reads) {
                 if (kept.name == read.name && kept.id == read.id) {
+                    kept.written = kept.written || read.written;
                     dup = true;
                     break;
                 }
@@ -6051,11 +6053,66 @@ void CodeGenerator::note_dyn_call_site(const CGFunction& callee,
         }
         if (global.type == CGType::Void || global.slot == nullptr ||
             !global.fn_key.empty() || local.slot == nullptr ||
-            !local.fn_key.empty() || !slot_rep_equal(global, local)) {
+            !local.fn_key.empty() || local.type == CGType::Void) {
             continue;
         }
-        site.plans.push_back({name, site_id, global_id, global.slot, local.slot,
-                              llvm_type_of(global.type)});
+        DynShadowKind kind = DynShadowKind::SameRep;
+        bool writable = true;
+        if (slot_rep_equal(global, local)) {
+            kind = DynShadowKind::SameRep;
+        } else if (global.type == CGType::Num &&
+                   (local.type == CGType::Int || local.type == CGType::Double) &&
+                   !local.uninit) {
+            kind = DynShadowKind::LocalToNum;
+        } else if (global.type == CGType::Dyn && !global.bare_box &&
+                   !local.uninit &&
+                   (local.type == CGType::Int || local.type == CGType::Double ||
+                    local.type == CGType::Num || local.type == CGType::Bool ||
+                    local.type == CGType::Tri || local.type == CGType::Str ||
+                    local.type == CGType::Arr || local.type == CGType::Obj ||
+                    local.type == CGType::TupDyn)) {
+            // 类名局部只读：解释器对类名落点不校验直存，写回遇异类/非实例
+            // 解释器仍继续跑，产物拆槽守卫会陷阱；具体元素数组局部只读同理
+            kind = DynShadowKind::LocalToDyn;
+            if (local.type == CGType::Obj) {
+                writable = false;
+            } else if (local.type == CGType::Arr) {
+                writable = local.elem == CGType::Num || local.elem == CGType::Dyn;
+            }
+        } else if (global.type == CGType::Dyn && local.type == CGType::Dyn &&
+                   !global.bare_box) {
+            kind = DynShadowKind::DynFlagDiff;
+            writable = false;
+        } else if (global.type == CGType::Obj && local.type == CGType::Obj &&
+                   !global.cls.empty() && !local.cls.empty() &&
+                   (local.cls == global.cls ||
+                    is_subclass_of(local.cls, global.cls))) {
+            kind = DynShadowKind::ObjUpcast;
+            writable = false;
+        } else if (global.type == CGType::Int && local.type == CGType::Int) {
+            kind = DynShadowKind::IntSameBits;
+            writable = false;
+        } else if (global.type == CGType::Arr && local.type == CGType::Arr &&
+                   global.elem == CGType::Num) {
+            kind = DynShadowKind::ArrDynTarget;
+            writable = local.elem == CGType::Num || local.elem == CGType::Dyn;
+        } else {
+            continue;
+        }
+        DynShadowPlan plan;
+        plan.name = name;
+        plan.site_id = site_id;
+        plan.global_id = global_id;
+        plan.global_slot = global.slot;
+        plan.local_slot = local.slot;
+        plan.ty = llvm_type_of(global.type);
+        plan.kind = kind;
+        plan.local_type = local.type;
+        plan.local_elem = local.elem;
+        plan.local_cls = local.cls;
+        plan.local_bit_max = local.bit_max;
+        plan.writable = writable;
+        site.plans.push_back(std::move(plan));
     }
     std::sort(site.plans.begin(), site.plans.end(),
               [](const DynShadowPlan& a, const DynShadowPlan& b) {
@@ -6069,6 +6126,9 @@ void CodeGenerator::apply_dyn_scope_shadow() {
     // 决定是否真的搬，成立才在该调用的前后插入 callee-save/caller-restore。
     // stash 落调用帧 entry 块 alloca：循环/分支内的调用点每次进出各执行一遍，同一块
     // 内存复用不影响正确性（enter 侧先覆写）。
+    // t200/S147 起跨表示类型对按 kind 做进/出转换：进入前按全局槽的静态表示
+    // 转换局部值（to_num/to_dyn/原样），调用后按需把全局槽新值拆回局部槽；
+    // 只读 kind（或只读局部类型）被调体一旦写入该名即不激活，交拒编守卫兜底。
     for (DynCallSite& site : dyn_call_sites_) {
         if (site.plans.empty() || site.call == nullptr ||
             site.call->getNextNode() == nullptr) {
@@ -6081,6 +6141,7 @@ void CodeGenerator::apply_dyn_scope_shadow() {
         for (const DynShadowPlan& plan : site.plans) {
             bool covered = true;
             bool needs_swap = false;
+            bool needs_write = false;
             for (const CGFunction::OuterRead& read : reads) {
                 if (read.name != plan.name) {
                     continue;
@@ -6090,6 +6151,7 @@ void CodeGenerator::apply_dyn_scope_shadow() {
                 }
                 if (read.id == plan.global_id) {
                     needs_swap = true;
+                    needs_write = needs_write || read.written;
                     continue;
                 }
                 covered = false; // 第三种身份：一次搬运覆盖不了
@@ -6097,6 +6159,9 @@ void CodeGenerator::apply_dyn_scope_shadow() {
             }
             if (!covered || !needs_swap) {
                 continue;
+            }
+            if (needs_write && !plan.writable) {
+                continue; // 只读局部槽装不下被调体的泛化写入，维持拒编不错编
             }
             bool captured = false;
             for (const CGFunction* node : nodes) {
@@ -6123,27 +6188,130 @@ void CodeGenerator::apply_dyn_scope_shadow() {
         llvm::Function* fn = site.call->getFunction();
         llvm::BasicBlock& entry = fn->getEntryBlock();
         llvm::IRBuilder<> alloca_builder(&entry, entry.begin());
-        llvm::IRBuilder<> before(site.call);
-        llvm::IRBuilder<> after(site.call->getNextNode());
+        auto saved_ip = builder_.saveIP();
+        // 进入侧：全部转换无分支，直接插在调用之前
+        builder_.SetInsertPoint(site.call);
+        std::vector<llvm::Value*> stashes;
+        stashes.reserve(active.size());
         for (const DynShadowPlan* plan : active) {
             llvm::Value* stash =
                 alloca_builder.CreateAlloca(plan->ty, nullptr, "dynscope.stash");
-            // 调用前：全局槽现值备份进调用帧，再把调用点最内层同名绑定的值写入全局槽
+            stashes.push_back(stash);
+            // 调用前：全局槽现值备份进调用帧，再把调用点最内层同名绑定的值
+            // 按全局槽静态表示转换后写入全局槽
             llvm::Value* cur =
-                before.CreateLoad(plan->ty, plan->global_slot, "dynscope.saved");
-            before.CreateStore(cur, stash);
-            llvm::Value* shadow =
-                before.CreateLoad(plan->ty, plan->local_slot, "dynscope.shadow");
-            before.CreateStore(shadow, plan->global_slot);
-            // 调用后：全局槽（被调体可能已改写）回写调用点绑定，再还原全局槽——解释器侧
-            // 被调体对动态名的赋值正落在调用点那份绑定上（探针 t194_p2/p3、t195_p1/p2）
-            llvm::Value* now =
-                after.CreateLoad(plan->ty, plan->global_slot, "dynscope.now");
-            after.CreateStore(now, plan->local_slot);
-            llvm::Value* saved =
-                after.CreateLoad(plan->ty, stash, "dynscope.restore");
-            after.CreateStore(saved, plan->global_slot);
+                builder_.CreateLoad(plan->ty, plan->global_slot, "dynscope.saved");
+            builder_.CreateStore(cur, stash);
+            llvm::Value* shadow = nullptr;
+            switch (plan->kind) {
+                case DynShadowKind::LocalToNum: {
+                    llvm::Value* raw = builder_.CreateLoad(
+                        llvm_type_of(plan->local_type), plan->local_slot,
+                        "dynscope.local");
+                    shadow = to_num({raw, plan->local_type});
+                    break;
+                }
+                case DynShadowKind::LocalToDyn: {
+                    llvm::Value* raw = builder_.CreateLoad(
+                        llvm_type_of(plan->local_type), plan->local_slot,
+                        "dynscope.local");
+                    shadow = to_dyn({raw, plan->local_type, plan->local_elem,
+                                     plan->local_cls},
+                                    site.line, site.column);
+                    break;
+                }
+                default:
+                    // SameRep/ObjUpcast/IntSameBits/ArrDynTarget/DynFlagDiff：
+                    // 两侧 LLVM 承载同型且位表示即值，原样搬运
+                    shadow = builder_.CreateLoad(plan->ty, plan->local_slot,
+                                                 "dynscope.shadow");
+                    break;
+            }
+            builder_.CreateStore(shadow, plan->global_slot);
         }
+        // 调用后侧：拆出续块，转换链可能带陷阱分支，末块再跳回续块
+        llvm::BasicBlock* orig = site.call->getParent();
+        llvm::BasicBlock* cont =
+            orig->splitBasicBlock(site.call->getNextNode(), "dynscope.after");
+        if (llvm::Instruction* term = orig->getTerminator()) {
+            term->eraseFromParent();
+        }
+        builder_.SetInsertPoint(orig, orig->end());
+        for (size_t i = 0; i < active.size(); ++i) {
+            const DynShadowPlan* plan = active[i];
+            llvm::Value* now =
+                builder_.CreateLoad(plan->ty, plan->global_slot, "dynscope.now");
+            llvm::Value* saved =
+                builder_.CreateLoad(plan->ty, stashes[i], "dynscope.restore");
+            builder_.CreateStore(saved, plan->global_slot);
+            if (!plan->writable) {
+                continue; // 只读 kind：全局槽还原即完成
+            }
+            switch (plan->kind) {
+                case DynShadowKind::SameRep:
+                    builder_.CreateStore(now, plan->local_slot);
+                    break;
+                case DynShadowKind::LocalToNum:
+                    if (plan->local_type == CGType::Int) {
+                        llvm::Value* iv = num_to_int_checked(now);
+                        if (plan->local_bit_max > 0) {
+                            iv = check_bit_range(
+                                iv, plan->local_bit_max,
+                                bit_type_name(plan->local_bit_max));
+                        }
+                        builder_.CreateStore(iv, plan->local_slot);
+                    } else {
+                        builder_.CreateStore(
+                            to_double({now, CGType::Num}), plan->local_slot);
+                    }
+                    break;
+                case DynShadowKind::LocalToDyn:
+                    switch (plan->local_type) {
+                        case CGType::Int: {
+                            llvm::Value* iv = dyn_unbox_to(
+                                now, CGType::Int, site.line, site.column,
+                                plan->local_bit_max > 0
+                                    ? bit_type_name(plan->local_bit_max)
+                                    : nullptr);
+                            if (plan->local_bit_max > 0) {
+                                iv = check_bit_range(
+                                    iv, plan->local_bit_max,
+                                    bit_type_name(plan->local_bit_max));
+                            }
+                            builder_.CreateStore(iv, plan->local_slot);
+                            break;
+                        }
+                        case CGType::Double:
+                        case CGType::Num:
+                        case CGType::Bool:
+                        case CGType::Tri:
+                        case CGType::Str:
+                            builder_.CreateStore(
+                                dyn_unbox_to(now, plan->local_type, site.line,
+                                             site.column),
+                                plan->local_slot);
+                            break;
+                        case CGType::Arr:
+                            builder_.CreateStore(dyn_to_arr_slot(now),
+                                                 plan->local_slot);
+                            break;
+                        case CGType::TupDyn:
+                            builder_.CreateStore(dyn_to_tuple_slot(now),
+                                                 plan->local_slot);
+                            break;
+                        default:
+                            break;
+                    }
+                    break;
+                case DynShadowKind::ArrDynTarget:
+                    builder_.CreateStore(now, plan->local_slot);
+                    break;
+                default:
+                    break; // 只读 kind 不会走到（writable 恒 false）
+            }
+        }
+        builder_.CreateBr(cont);
+        builder_.restoreIP(saved_ip);
     }
 }
 

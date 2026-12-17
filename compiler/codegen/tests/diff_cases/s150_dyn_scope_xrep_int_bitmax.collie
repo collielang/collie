@@ -1,0 +1,12 @@
+// s150_dyn_scope_xrep_int_bitmax：integer 全局被 byte/word 局部遮蔽的 i64 原样读接管（t200，S147）
+integer g = 100;
+function show() none { print("in", g); print("add", g + 5); }
+{
+    byte g = 200;
+    show();
+}
+{
+    word g = 500;
+    show();
+}
+print("top", g);

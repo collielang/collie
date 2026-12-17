@@ -1,0 +1,7 @@
+// s150_reject_dyn_scope_global_bare_write：无初值裸值全局槽 × 静态局部（全局非动态槽不接管）
+integer g;
+function show() none { g = 1; print("in", g); }
+{
+    decimal g = 2.5;
+    show();
+}

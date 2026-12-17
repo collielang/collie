@@ -1,7 +1,0 @@
-// s144_reject_dyn_scope_object_vs_typed：object 全局被静态类型局部遮蔽（t194，S141）
-object g = 1;
-function show() none { print("in", g); }
-{
-    integer g = 2;
-    show();
-}

@@ -1,0 +1,15 @@
+// s150_dyn_scope_xrep_num_byte：number 全局被 byte/word 局部遮蔽的读+写回（t200，S147）
+// 数字标签承载字节/字声明（局部 i64 槽），写回先窄化整数再按声明上限做范围检查。
+number g = 1;
+function show() none { print("in", g); g = 7; print("after", g); }
+{
+    byte g = 200;
+    show();
+    print("local", g);
+}
+{
+    word g = 500;
+    show();
+    print("local2", g);
+}
+print("top", g);

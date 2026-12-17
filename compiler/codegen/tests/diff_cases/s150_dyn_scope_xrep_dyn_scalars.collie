@@ -1,0 +1,33 @@
+// s150_dyn_scope_xrep_dyn_scalars：object 动态槽全局被标量/串局部遮蔽的跨表示读写（t200，S147）
+// 进入侧 to_dyn 打 tag，写回侧按局部静态类型拆槽（number 对 0/1 透传，其余按 tag 守卫）。
+object g = 1;
+function showr() none { print("in", g); }
+function showi() none { print("in", g); g = 7; print("after", g); }
+function showd() none { print("in", g); g = 4.5; print("after", g); }
+function shows() none { print("in", g); g = "hi"; print("after", g); }
+{
+    integer g = 2;
+    showi();
+    print("local", g);
+}
+{
+    decimal g = 2.5;
+    showd();
+    print("local", g);
+}
+{
+    string g = "s";
+    shows();
+    print("local", g);
+}
+{
+    bool g = true;
+    showr();
+    print("local", g);
+}
+{
+    tribool g = unset;
+    showr();
+    print("local", g);
+}
+print("top", g);

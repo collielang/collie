@@ -1,0 +1,8 @@
+// s150_dyn_scope_xrep_object_typed：object 全局被静态类型局部遮蔽的跨表示读接管（t200，S147）
+// 退役 s144_reject_dyn_scope_object_vs_typed：原拒编程序现 colliec rc=0 且双端 stdout 逐字节一致。
+object g = 1;
+function show() none { print("in", g); }
+{
+    integer g = 2;
+    show();
+}

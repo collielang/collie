@@ -1,0 +1,8 @@
+// s150_reject_dyn_scope_dyn_obj_write：object 动态槽全局 × 类实例局部被调体写入（实例局部只读）
+class Dog { public integer bark = 1; }
+object g = 1;
+function show() none { g = new Dog(); print("in", g); }
+{
+    Dog g = new Dog();
+    show();
+}

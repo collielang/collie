@@ -1,0 +1,10 @@
+// s150_dyn_scope_xrep_indirect：间接读（被调体转调 helper）的跨表示接管（t200，S147）
+number g = 1;
+function helper() none { print("m", g); }
+function outer() none { helper(); }
+{
+    integer g = 8;
+    outer();
+    print("local", g);
+}
+print("top", g);

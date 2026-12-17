@@ -1,0 +1,7 @@
+// s150_reject_dyn_scope_dyn_arr_concrete_write：object × 具体元素数组局部被调体写入（只读）
+object g = 1;
+function show() none { g = [3, 4]; print("in", g); }
+{
+    array g = [1, 2];
+    show();
+}

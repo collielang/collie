@@ -1,0 +1,10 @@
+// s150_dyn_scope_xrep_method：方法调用点的 number×integer 跨表示读写接管（t200，S147）
+number g = 1;
+class C { public function show() none { print("in", g); g = 9; print("after", g); } }
+C c = new C();
+{
+    integer g = 2;
+    c.show();
+    print("local", g);
+}
+print("top", g);

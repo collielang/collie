@@ -1,0 +1,17 @@
+// s150_dyn_scope_xrep_num_write：number 全局被 integer/decimal 局部遮蔽的读+写回（t200，S147）
+// 进入侧 to_num 打 tag，调用后按局部声明类型窄化（integer）或转 double 视图（decimal）。
+number g = 1;
+function show() none { print("in", g); g = 30; print("after", g); }
+print("t0", g);
+{
+    integer g = 2;
+    show();
+    print("local", g);
+}
+print("top", g);
+{
+    decimal g = 2.5;
+    show();
+    print("local", g);
+}
+print("top2", g);

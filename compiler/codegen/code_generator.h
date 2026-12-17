@@ -254,6 +254,7 @@ private:
         struct OuterRead {
             std::string name;
             std::string id; // var_identity(命中绑定)；链上无绑定而落全局函数表时为 "fn:<名>"
+            bool written = false; // 体内对该名有赋值（t200/S147）：跨表示接管据此决定是否需写回
         };
         mutable std::vector<OuterRead> outer_reads;
     };
@@ -578,8 +579,10 @@ private:
     /// 名字解析命中 scopes_[0]（全局层）时记入 CGFunction::outer_reads（按名去重），
     /// 并记下该绑定的身份 var_identity。layer 为 lookup_var 报告的命中层，-1 未命中、
     /// ≥1 为本体链上的形参/局部/块内遮蔽（这些与产物的静态解析同源，无需登记）；
-    /// var 为命中的绑定，nullptr 即链上无绑定、落全局函数表（id 取 "fn:<名>"）
-    void note_outer_read(const std::string& name, int layer, const CGVar* var);
+    /// var 为命中的绑定，nullptr 即链上无绑定、落全局函数表（id 取 "fn:<名>"）；
+    /// write 为真表示这是一次赋值（t200/S147 起同名去重时合并写标记）
+    void note_outer_read(const std::string& name, int layer, const CGVar* var,
+                         bool write = false);
 
     /// @brief 一次作用域绑定的身份标识（t193）：函数名绑定取改编键（同名不同体即不同
     /// 函数），变量取存储槽指针（拷贝绑定保留了同一指针＝同一存储，全局槽跨函数共享），
@@ -590,6 +593,17 @@ private:
     /// 全局槽与被调用点最内层同名槽的地址、二者共同的 LLVM 槽型（表示全等故同型），
     /// 连同两侧身份——收尾判定按动态 extent 闭包确认「闭包内该名的全部登记身份只落在
     /// 这两份之内」且该名未被任一可达体捕获后，才在记录下的那个调用前后真的搬。
+    /// @brief 跨表示接管的类型对分类（t200/S147）：两侧八字段不全等时按此表做进/出转换，
+    /// 不进表维持原拒编
+    enum class DynShadowKind {
+        SameRep,       // 表示全等：现有双向原样搬运
+        LocalToNum,    // 全局 number × 局部 integer/decimal：进入 to_num，写回窄化/转 double
+        LocalToDyn,    // 全局 Dyn × 局部静态承载：进入 to_dyn，按需写回拆槽
+        ObjUpcast,     // 全局父类 Obj × 局部子类 Obj：指针原样搬运，只读
+        IntSameBits,   // 两侧 integer 仅位宽不同（integer/byte/word）：i64 原样，只读
+        ArrDynTarget,  // 全局 array elem=Num 哨兵 × 局部 array：指针原样，写回视局部元素解码
+        DynFlagDiff,   // 两侧 Dyn 仅标志不同：框原样搬运，只读
+    };
     struct DynShadowPlan {
         std::string name;
         std::string site_id;   // 调用点最内层绑定身份
@@ -597,6 +611,12 @@ private:
         llvm::Value* global_slot = nullptr;
         llvm::Value* local_slot = nullptr;
         llvm::Type* ty = nullptr;
+        DynShadowKind kind = DynShadowKind::SameRep;
+        CGType local_type = CGType::Int;
+        CGType local_elem = CGType::Int;
+        std::string local_cls;
+        long long local_bit_max = 0;
+        bool writable = true; // 被调体写入该名时能否安全回写局部槽（false 即拒接管）
     };
 
     /// @brief 遮蔽守卫的死代码精确判定（t196/S143，t197/S144 起含过程间可达性）：

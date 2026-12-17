@@ -1,4 +1,5 @@
-// s144_reject_dyn_scope_obj_cls：同树子类实例遮蔽父类全局（Obj 的 cls 不同）（t194，S141）
+// s150_dyn_scope_xrep_obj_upcast：父类全局被子类实例局部遮蔽的指针原样接管（t200，S147）
+// 退役 s144_reject_dyn_scope_obj_cls：原拒编程序现 colliec rc=0 且双端 stdout 逐字节一致。
 class Animal { public integer legs = 4; }
 class Dog extends Animal { public integer bark = 1; }
 Animal g = new Animal();

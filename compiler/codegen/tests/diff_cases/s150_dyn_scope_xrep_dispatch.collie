@@ -1,0 +1,11 @@
+// s150_dyn_scope_xrep_dispatch：动态分派臂调用点的跨表示接管（t200，S147）
+number g = 1;
+class Animal { public function show() none { print("animal", g); } }
+class Dog extends Animal { public function show() none { print("dog", g); } }
+Animal a = new Dog();
+{
+    integer g = 5;
+    a.show();
+    print("local", g);
+}
+print("top", g);

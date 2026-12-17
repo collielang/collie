@@ -1,0 +1,10 @@
+// s150_dyn_scope_xrep_loop：循环内跨表示调用点的反复进出（entry alloca 复用）（t200，S147）
+number g = 1;
+function show() none { print("g", g); }
+integer i = 0;
+while (i < 3) {
+    integer g = i + 2;
+    show();
+    i = i + 1;
+}
+print("top", g);

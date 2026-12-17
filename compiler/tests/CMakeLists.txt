@@ -348,7 +348,15 @@ if(COLLIE_ENABLE_LLVM)
             s148_dyn_scope_dead_read_dispatch_arm
             s148_dyn_scope_dead_read_same_rep_no_takeover
             s149_int_mod_zero_nan s149_int_mod_dyn_zero_divisor
-            s149_int_mod_dyn_divisor_consumers)
+            s149_int_mod_dyn_divisor_consumers
+            s150_dyn_scope_xrep_num_int_read s150_dyn_scope_xrep_num_write
+            s150_dyn_scope_xrep_num_byte s150_dyn_scope_xrep_object_typed
+            s150_dyn_scope_xrep_dyn_scalars s150_dyn_scope_xrep_dyn_array
+            s150_dyn_scope_xrep_dyn_obj s150_dyn_scope_xrep_obj_upcast
+            s150_dyn_scope_xrep_obj_upcast_method s150_dyn_scope_xrep_arr_sentinel
+            s150_dyn_scope_xrep_int_bitmax s150_dyn_scope_xrep_method
+            s150_dyn_scope_xrep_loop s150_dyn_scope_xrep_dispatch
+            s150_dyn_scope_xrep_indirect)
         add_test(NAME codegen_diff_${_case}
             COMMAND ${CMAKE_COMMAND}
                 -DCOLLIEC=$<TARGET_FILE:colliec>
@@ -396,12 +404,16 @@ if(COLLIE_ENABLE_LLVM)
             s143_reject_dyn_scope_callee_name
             s143_reject_nonfunction_binding_call
             s144_reject_dyn_scope_type_mismatch
-            s144_reject_dyn_scope_num_widen
-            s144_reject_dyn_scope_object_vs_typed
             s144_reject_dyn_scope_tuple_slot
             s144_reject_dyn_scope_array_elem
             s144_reject_dyn_scope_partial_wrap
-            s144_reject_dyn_scope_obj_cls)
+            s150_reject_dyn_scope_obj_upcast_write
+            s150_reject_dyn_scope_dyn_obj_write
+            s150_reject_dyn_scope_dyn_arr_concrete_write
+            s150_reject_dyn_scope_bitmax_write
+            s150_reject_dyn_scope_arr_sentinel_concrete_write
+            s150_reject_dyn_scope_obj_global_dyn_local
+            s150_reject_dyn_scope_global_bare_write)
         add_test(NAME codegen_reject_${_rej}
             COMMAND ${CMAKE_COMMAND}
                 -DCOLLIEC=$<TARGET_FILE:colliec>

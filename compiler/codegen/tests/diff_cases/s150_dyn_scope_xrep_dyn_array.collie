@@ -1,0 +1,17 @@
+// s150_dyn_scope_xrep_dyn_array：object 动态槽全局被数组局部遮蔽的读写（t200，S147）
+// 具体元素局部只读（print/len/下标按运行期 kind 消费 tag 4）；elem=Num 哨兵局部可写回。
+function mk() array { return [1, 2]; }
+object g = 1;
+function show() none { print("in", g); print("len", len(g), g[0]); }
+function showw() none { print("win", g); g = [3, 4]; print("wafter", g); }
+{
+    array g = [10, 20, 30];
+    show();
+    print("local", g, g[0]);
+}
+{
+    array g = mk();
+    showw();
+    print("local2", g, len(g), g[0]);
+}
+print("top", g);

@@ -1,0 +1,8 @@
+// s150_reject_dyn_scope_obj_global_dyn_local：静态父类全局 × 动态 object 局部（反向跨表示不接管）
+class Animal { public integer legs = 4; }
+Animal g = new Animal();
+function show() none { print("in", g.legs); }
+{
+    object g = new Animal();
+    show();
+}

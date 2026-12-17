@@ -1,0 +1,11 @@
+// s150_dyn_scope_xrep_arr_sentinel：elem=Num 哨兵的 array 全局被具体元素数组局部遮蔽（t200，S147）
+// 全局按运行期 kind 解码（kind 0/1 即数值位、kind 7 双步长），只读指针原样搬运。
+function mk() array { return [1, 2]; }
+array g = mk();
+function show() none { print("in", g); print("len", len(g), g[0]); }
+{
+    array g = [10, 20];
+    show();
+    print("local", g, g[0]);
+}
+print("top", g);
