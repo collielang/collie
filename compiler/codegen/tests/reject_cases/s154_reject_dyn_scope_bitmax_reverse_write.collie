@@ -1,0 +1,11 @@
+// s154_reject_dyn_scope_bitmax_reverse_write：byte 全局被 integer 局部遮蔽且被
+// 调体写入（t204，S151）——全局位宽更严，被调体按全局位宽校验会误陷阱而解释器
+// 按更宽的局部声明放行，维持只读拒编不错编
+byte g = 10;
+function show() none { g = g + 1; print("in", g); }
+{
+    integer g = 300;
+    show();
+    print("after", g);
+}
+print("top", g);

@@ -364,7 +364,8 @@ if(COLLIE_ENABLE_LLVM)
             s151_array_dyn_scope_sentinel_arr_write s151_array_dyn_loop_reassign
             s152_closure_method_capture s152_closure_method_inherit
             s153_tuple_dyn_reassign_basic s153_tuple_dyn_reassign_shapes
-            s153_tuple_dyn_reassign_tupdyn s153_tuple_dyn_reassign_closure)
+            s153_tuple_dyn_reassign_tupdyn s153_tuple_dyn_reassign_closure
+            s154_dyn_scope_bitmax_write)
         add_test(NAME codegen_diff_${_case}
             COMMAND ${CMAKE_COMMAND}
                 -DCOLLIEC=$<TARGET_FILE:colliec>
@@ -409,12 +410,12 @@ if(COLLIE_ENABLE_LLVM)
             s144_reject_dyn_scope_partial_wrap
             s150_reject_dyn_scope_obj_upcast_write
             s150_reject_dyn_scope_dyn_obj_write
-            s150_reject_dyn_scope_bitmax_write
             s150_reject_dyn_scope_obj_global_dyn_local
             s150_reject_dyn_scope_global_bare_write
             s152_reject_closure_method_this_capture
             s153_reject_tuple_dyn_reassign_conditional
-            s153_reject_tuple_dyn_reassign_global_snapshot)
+            s153_reject_tuple_dyn_reassign_global_snapshot
+            s154_reject_dyn_scope_bitmax_reverse_write)
         add_test(NAME codegen_reject_${_rej}
             COMMAND ${CMAKE_COMMAND}
                 -DCOLLIEC=$<TARGET_FILE:colliec>

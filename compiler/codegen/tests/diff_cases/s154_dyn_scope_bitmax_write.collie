@@ -1,0 +1,22 @@
+// s154_dyn_scope_bitmax_write：integer 全局被 byte/word 局部遮蔽且被调体写入
+// （t204，S151）——局部位宽更严（全局无界），被调体按全局无界生成，返回后按
+// 局部 bit_max 校验写回调用点绑定，后续读与全局还原双端一致
+integer g = 10;
+function show() none { g = g + 1; print("in", g); }
+class C {
+    public function run() none { g = g + 1; print("m", g); }
+}
+C c = new C();
+{
+    byte g = 20;
+    show();
+    print("after", g);
+    for (integer i = 0; i < 3; i = i + 1) { c.run(); }
+    print("loop", g);
+}
+{
+    word g = 200;
+    if (1 == 1) { show(); }
+    print("after", g);
+}
+print("top", g);

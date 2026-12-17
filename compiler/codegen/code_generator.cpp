@@ -6041,7 +6041,11 @@ void CodeGenerator::note_dyn_call_site(const CGFunction& callee,
             writable = false;
         } else if (global.type == CGType::Int && local.type == CGType::Int) {
             kind = DynShadowKind::IntSameBits;
-            writable = false;
+            // 局部位宽更严（全局无界 × 局部 byte/word）时可写：被调体按全局
+            // 生成，写入无位宽校验，返回后按局部 bit_max 校验写回，对齐解释器
+            // 按调用点声明类型强制转换；全局更严时被调体会按全局位宽误陷阱
+            // （解释器按局部更宽放行），维持只读拒编
+            writable = global.bit_max == 0 && local.bit_max > 0;
         } else if (global.type == CGType::Arr && local.type == CGType::Arr &&
                    global.elem == CGType::Num) {
             kind = DynShadowKind::ArrDynTarget;
@@ -6256,6 +6260,16 @@ void CodeGenerator::apply_dyn_scope_shadow() {
                 case DynShadowKind::ArrDynTarget:
                     builder_.CreateStore(now, plan->local_slot);
                     break;
+                case DynShadowKind::IntSameBits: {
+                    llvm::Value* iv = now;
+                    if (plan->local_bit_max > 0) {
+                        iv = check_bit_range(
+                            iv, plan->local_bit_max,
+                            bit_type_name(plan->local_bit_max));
+                    }
+                    builder_.CreateStore(iv, plan->local_slot);
+                    break;
+                }
                 default:
                     break; // 只读 kind 不会走到（writable 恒 false）
             }

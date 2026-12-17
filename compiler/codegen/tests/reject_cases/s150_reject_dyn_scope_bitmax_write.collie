@@ -1,7 +1,0 @@
-// s150_reject_dyn_scope_bitmax_write：integer 全局 × byte 局部被调体写入（位宽只读接管）
-integer g = 10;
-function show() none { g = g + 1; print("in", g); }
-{
-    byte g = 20;
-    show();
-}
