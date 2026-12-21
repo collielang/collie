@@ -2,7 +2,7 @@
   "name": "collie-lang-document",
   "version": "0.0.0",
   "private": true,
-  "packageManager": "pnpm@12.11.2",
+  "packageManager": "pnpm@12.30.1",
   "scripts": {
     "postinstall": "patch-package",
     "en": "docusaurus start --locale en",
