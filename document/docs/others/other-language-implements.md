@@ -82,6 +82,7 @@ export const expand = false
 - **Ruby**：以"程序员友好"著称，Ruby on Rails框架推动Web开发革新
 - **JavaScript**：浏览器端统治级语言，Node.js使其拓展至服务端（如Express框架）
 - **PHP**：专为Web开发设计，WordPress等CMS系统的核心语言
+- **Lua**：轻量级可嵌入脚本语言，采用 C 语言实现并提供简洁的 C API，广泛用于游戏开发（如 Roblox、Love2D）及 Web 服务扩展（如 OpenResty）
 
 ---
 
@@ -542,6 +543,61 @@ export const expand = false
     > RubyGems.org 是 Ruby 社区的 Gem 托管服务。
     - Website: https://rubygems.org/
     - GitHub Repo: https://github.com/rubygems/rubygems.org
+  </TabItem>
+</Tabs>
+</details>
+
+
+
+### Lua
+
+> Lua is a powerful, efficient, lightweight, embeddable scripting language. It supports procedural programming, object-oriented programming, functional programming, data-driven programming, and data description.
+- Website: https://www.lua.org/
+- Documentation:
+  - Lua Documentation: https://www.lua.org/docs.html
+  - Getting Started: https://www.lua.org/start.html
+  - Reference Manual: https://www.lua.org/manual/5.4/
+- GitHub Repo: https://github.com/lua/lua
+
+<details open={expand}>
+<summary>Lua Ecosystem</summary>
+<Tabs>
+  <TabItem value="Dependency Management" label="Dependency Management" default>
+    Repository: https://luarocks.org/
+
+    #### LuaRocks
+
+    > LuaRocks is the package manager for Lua modules.
+    - Website: https://luarocks.org/
+    - Documentation: https://github.com/luarocks/luarocks/wiki/Documentation
+    - GitHub Repo: https://github.com/luarocks/luarocks
+  </TabItem>
+  <TabItem value="Implementation" label="Implementation">
+    #### Lua
+
+    > The official reference implementation of Lua, written in ANSI C.
+    - Website: https://www.lua.org/
+    - GitHub Repo: https://github.com/lua/lua
+
+    #### LuaJIT
+
+    > LuaJIT is a Just-In-Time Compiler for the Lua programming language.
+    - Website: https://luajit.org/
+    - Documentation: https://luajit.org/extensions.html
+    - GitHub Repo: https://github.com/LuaJIT/LuaJIT
+  </TabItem>
+  <TabItem value="Tooling" label="Tooling">
+    #### LuaLS (Lua Language Server)
+
+    > A language server that offers Lua language support in your favourite code editors.
+    - Website: https://luals.github.io/
+    - GitHub Repo: https://github.com/LuaLS/lua-language-server
+
+    #### busted
+
+    > Elegant Lua unit testing.
+    - Documentation: https://lunarmodules.github.io/busted/
+    - GitHub Repo: https://github.com/lunarmodules/busted
   </TabItem>
 </Tabs>
 </details>
