@@ -221,6 +221,42 @@ export const expand = false
 
 
 
+### Groovy
+
+> Apache Groovy is a multi-faceted language for the JVM that integrates smoothly with Java, supports static and dynamic typing, and provides powerful scripting and DSL capabilities.
+- Website: https://groovy-lang.org/
+- Documentation: https://groovy-lang.org/documentation.html
+- GitHub Repo: https://github.com/apache/groovy
+
+<details open={expand}>
+<summary>Groovy Ecosystem</summary>
+<Tabs>
+  <TabItem value="Build System" label="Build System" default>
+    #### Gradle
+
+    > Gradle is a build automation tool whose build scripts can be written in Groovy.
+    - Website: https://gradle.org/
+    - GitHub Repo: https://github.com/gradle/gradle
+  </TabItem>
+  <TabItem value="Framework" label="Framework">
+    #### Apache Grails
+
+    > A powerful Groovy-based web application framework for the JVM built on top of Spring Boot.
+    - Website: https://grails.org/
+    - GitHub Repo: https://github.com/apache/grails-core
+  </TabItem>
+  <TabItem value="Testing" label="Testing">
+    #### Spock
+
+    > A BDD-style testing and specification framework for Java and Groovy applications.
+    - Website: https://spockframework.org/
+    - GitHub Repo: https://github.com/spockframework/spock
+  </TabItem>
+</Tabs>
+</details>
+
+
+
 ### Go
 
 > *The Go programming language.*
@@ -368,6 +404,66 @@ export const expand = false
 
 
 
+### Visual Basic (.NET) / VBA
+
+> Visual Basic is an object-oriented programming language developed by Microsoft for building type-safe .NET apps; Visual Basic for Applications (VBA) is an event-driven language for extending Office applications.
+- Website: https://learn.microsoft.com/en-us/dotnet/visual-basic/
+- Documentation:
+  - Visual Basic: https://learn.microsoft.com/en-us/dotnet/visual-basic/
+  - Office VBA Reference: https://learn.microsoft.com/en-us/office/vba/api/overview/
+- GitHub Repo: https://github.com/dotnet/vblang
+
+<details open={expand}>
+<summary>Visual Basic Ecosystem</summary>
+<Tabs>
+  <TabItem value="Dependency Management" label="Dependency Management" default>
+    #### NuGet
+
+    > The package manager for .NET, used by Visual Basic .NET projects.
+    - Website: https://www.nuget.org/
+    - Documentation: https://learn.microsoft.com/en-us/nuget/
+    - GitHub Repo: https://github.com/NuGet/NuGetGallery
+  </TabItem>
+  <TabItem value="Build System" label="Build System">
+    #### MSBuild / Visual Studio
+
+    > The Microsoft Build Engine and Visual Studio provide the standard toolchain for Visual Basic projects.
+    - Documentation: https://learn.microsoft.com/visualstudio/msbuild/msbuild
+    - GitHub Repo: https://github.com/dotnet/msbuild
+
+    #### VBA
+
+    > VBA is built into Microsoft Office and runs inside Office applications.
+    - Documentation: https://learn.microsoft.com/en-us/office/vba/api/overview/
+  </TabItem>
+</Tabs>
+</details>
+
+
+
+### COBOL
+
+> COBOL is a compiled, imperative programming language designed for business data processing, and remains widely deployed in financial and government systems.
+- Website: https://gnucobol.sourceforge.io/
+- Documentation: https://sourceforge.net/p/gnucobol/wiki/Home/
+- SourceForge Repo: https://sourceforge.net/p/gnucobol/code/HEAD/tree/
+
+<details open={expand}>
+<summary>COBOL Ecosystem</summary>
+<Tabs>
+  <TabItem value="Compiler" label="Compiler" default>
+    #### GnuCOBOL
+
+    > A free/libre COBOL compiler that produces native executables from COBOL source code.
+    - Website: https://gnucobol.sourceforge.io/
+    - Documentation: https://sourceforge.net/p/gnucobol/wiki/Home/
+    - SourceForge Repo: https://sourceforge.net/p/gnucobol/code/HEAD/tree/
+  </TabItem>
+</Tabs>
+</details>
+
+
+
 ### Dart
 
 > Dart 是一个易用、可移植且高效的语言，适用于在全平台开发高质量的应用程序。
@@ -413,6 +509,36 @@ export const expand = false
 
 
 
+### Perl
+
+> Perl is a highly capable, feature-rich programming language with over 38 years of development, widely used for system administration and text processing.
+- Website: https://www.perl.org/
+- Documentation: https://perldoc.perl.org/
+- GitHub Repo: https://github.com/Perl/perl5
+
+<details open={expand}>
+<summary>Perl Ecosystem</summary>
+<Tabs>
+  <TabItem value="Dependency Management" label="Dependency Management" default>
+    Repository: https://metacpan.org/
+
+    #### CPAN
+
+    > The Comprehensive Perl Archive Network, a vast repository of Perl distributions and libraries.
+    - Website: https://www.cpan.org/
+    - Documentation: https://www.perl.org/docs.html
+
+    #### cpanminus (cpanm)
+
+    > A lightweight, zero-configuration Perl module installer.
+    - Website: https://cpanmin.us/
+    - GitHub Repo: https://github.com/miyagawa/cpanminus
+  </TabItem>
+</Tabs>
+</details>
+
+
+
 ### Rust
 
 > Empowering everyone to build reliable and efficient software.
@@ -430,6 +556,40 @@ export const expand = false
     > The Rust package manager
     - Documentation: https://doc.rust-lang.org/cargo
     - GitHub Repo: https://github.com/rust-lang/cargo
+  </TabItem>
+</Tabs>
+</details>
+
+
+
+### Objective-C
+
+> Objective-C is a general-purpose, object-oriented programming language that adds Smalltalk-style messaging to the C programming language.
+- Website: https://developer.apple.com/documentation/objectivec
+- Documentation: https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/ProgrammingWithObjectiveC/Introduction/Introduction.html
+- GitHub Repo: https://github.com/apple-oss-distributions/objc4
+
+<details open={expand}>
+<summary>Objective-C Ecosystem</summary>
+<Tabs>
+  <TabItem value="Dependency Management" label="Dependency Management" default>
+    #### CocoaPods
+
+    > A dependency manager for Swift and Objective-C Cocoa projects.
+    - Website: https://cocoapods.org/
+    - Documentation: https://guides.cocoapods.org/
+    - GitHub Repo: https://github.com/CocoaPods/CocoaPods
+
+    #### Carthage
+
+    > A simple, decentralized dependency manager for Cocoa.
+    - GitHub Repo: https://github.com/Carthage/Carthage
+  </TabItem>
+  <TabItem value="Runtime" label="Runtime">
+    #### Objective-C Runtime
+
+    > Apple's open-source runtime library that supports dynamic messaging, classes, and object creation for Objective-C on Apple platforms.
+    - GitHub Repo: https://github.com/apple-oss-distributions/objc4
   </TabItem>
 </Tabs>
 </details>
@@ -591,6 +751,45 @@ export const expand = false
     > The V compiler itself, written in V and able to bootstrap itself.
     - Website: https://vlang.io/
     - GitHub Repo: https://github.com/vlang/v
+  </TabItem>
+</Tabs>
+</details>
+
+
+
+### Delphi / Object Pascal
+
+> Delphi 是 Embarcadero 的商用快速应用开发环境，使用 Object Pascal 语言开发 Windows 及跨平台应用；Free Pascal 是成熟的开源跨平台 Object Pascal 编译器，兼容 Delphi 与 Turbo Pascal 方言。
+- Website: https://www.embarcadero.com/products/delphi, https://www.freepascal.org/
+- Documentation:
+  - Delphi DocWiki: https://docwiki.embarcadero.com/
+  - Free Pascal Documentation: https://www.freepascal.org/docs/
+- GitLab Repo: https://gitlab.com/freepascal.org/fpc/source
+
+<details open={expand}>
+<summary>Delphi / Object Pascal Ecosystem</summary>
+<Tabs>
+  <TabItem value="Implementation" label="Implementation" default>
+    #### Delphi (RAD Studio)
+
+    > Embarcadero's commercial Object Pascal compiler and IDE.
+    - Website: https://www.embarcadero.com/products/delphi
+    - Documentation: https://docwiki.embarcadero.com/
+
+    #### Free Pascal
+
+    > A free, open-source, cross-platform Object Pascal compiler (FPC).
+    - Website: https://www.freepascal.org/
+    - Documentation: https://www.freepascal.org/docs/
+    - GitLab Repo: https://gitlab.com/freepascal.org/fpc/source
+  </TabItem>
+  <TabItem value="IDE" label="IDE">
+    #### Lazarus
+
+    > A Delphi-compatible cross-platform RAD IDE built around Free Pascal.
+    - Website: https://www.lazarus-ide.org/
+    - Documentation: https://wiki.freepascal.org/Lazarus_Documentation
+    - GitLab Repo: https://gitlab.com/freepascal.org/lazarus/lazarus
   </TabItem>
 </Tabs>
 </details>
@@ -799,6 +998,50 @@ export const expand = false
 
 
 
+### Fortran
+
+> Fortran is a statically typed, high-performance parallel programming language designed for computationally intensive applications in science and engineering.
+- Website: https://fortran-lang.org/
+- Documentation: https://fortran-lang.org/learn/
+- Compilers: https://fortran-lang.org/compilers/
+- GitHub Org: https://github.com/fortran-lang
+
+<details open={expand}>
+<summary>Fortran Ecosystem</summary>
+<Tabs>
+  <TabItem value="Dependency Management" label="Dependency Management" default>
+    #### fpm (Fortran Package Manager)
+
+    > A package manager and build system for Fortran, modeled after Cargo.
+    - Website: https://fpm.fortran-lang.org/
+    - Documentation: https://fpm.fortran-lang.org/spec/manifest.html
+    - GitHub Repo: https://github.com/fortran-lang/fpm
+  </TabItem>
+  <TabItem value="Compiler" label="Compiler">
+    #### GNU Fortran (gfortran)
+
+    > The Fortran compiler that is part of the GNU Compiler Collection.
+    - Website: https://gcc.gnu.org/fortran/
+    - GitHub Repo: https://github.com/gcc-mirror/gcc
+
+    #### Flang (LLVM)
+
+    > LLVM's Fortran frontend under active development.
+    - Website: https://flang.llvm.org/
+    - Documentation: https://flang.llvm.org/docs/
+    - GitHub Repo: https://github.com/llvm/llvm-project
+  </TabItem>
+  <TabItem value="Standard Library" label="Standard Library">
+    #### Fortran stdlib
+
+    > A community-driven, "battle-tested" standard library for modern Fortran.
+    - GitHub Repo: https://github.com/fortran-lang/stdlib
+  </TabItem>
+</Tabs>
+</details>
+
+
+
 ### Haskell
 
 > Haskell is a purely functional programming language with static typing, lazy evaluation, and strong support for concurrency and parallelism.
@@ -838,6 +1081,39 @@ export const expand = false
     > A universal installer and version manager for the Haskell toolchain (GHC, Cabal, Stack, HLS).
     - Website: https://www.haskell.org/ghcup/
     - GitHub Repo: https://github.com/haskell/ghcup-hs
+  </TabItem>
+</Tabs>
+</details>
+
+
+
+### OCaml
+
+> OCaml is an industrial-strength, statically typed functional programming language with an emphasis on expressiveness and safety.
+- Website: https://ocaml.org/
+- Documentation:
+  - Documentation: https://ocaml.org/docs
+  - Language Manual: https://ocaml.org/manual/latest/
+- GitHub Repo: https://github.com/ocaml/ocaml
+
+<details open={expand}>
+<summary>OCaml Ecosystem</summary>
+<Tabs>
+  <TabItem value="Dependency Management" label="Dependency Management" default>
+    #### opam
+
+    > A source-based package manager for OCaml with support for multiple simultaneous compiler installations.
+    - Website: https://opam.ocaml.org/
+    - Documentation: https://opam.ocaml.org/doc/
+    - GitHub Repo: https://github.com/ocaml/opam
+  </TabItem>
+  <TabItem value="Build System" label="Build System">
+    #### Dune
+
+    > A composable build system for OCaml that handles building executables, libraries, tests, and more.
+    - Website: https://dune.build/
+    - Documentation: https://dune.readthedocs.io/en/latest/
+    - GitHub Repo: https://github.com/ocaml/dune
   </TabItem>
 </Tabs>
 </details>
@@ -893,6 +1169,46 @@ export const expand = false
 
 
 
+### Julia
+
+> Julia is a high-level, high-performance dynamic language for technical computing, featuring multiple dispatch, built-in parallelism, and a rich scientific ecosystem.
+- Website: https://julialang.org/
+- Documentation: https://docs.julialang.org/en/v1/
+- GitHub Repo: https://github.com/JuliaLang/julia
+
+<details open={expand}>
+<summary>Julia Ecosystem</summary>
+<Tabs>
+  <TabItem value="Dependency Management" label="Dependency Management" default>
+    #### Pkg
+
+    > Julia's built-in package manager, designed around reproducible environments and federated registries.
+    - Documentation: https://pkgdocs.julialang.org/
+    - GitHub Repo: https://github.com/JuliaLang/Pkg.jl
+
+    #### Juliaup
+
+    > Julia installer and version manager; the officially recommended way to install and update Julia.
+    - Documentation: https://julialang.org/downloads/
+    - GitHub Repo: https://github.com/JuliaLang/juliaup
+  </TabItem>
+  <TabItem value="Tooling" label="Tooling">
+    #### Pluto.jl
+
+    > Reactive notebook programming environment for Julia.
+    - GitHub Repo: https://github.com/fonsp/Pluto.jl
+
+    #### Julia for VS Code
+
+    > The official Visual Studio Code extension for the Julia language.
+    - Website: https://www.julia-vscode.org/
+    - GitHub Repo: https://github.com/julia-vscode/julia-vscode
+  </TabItem>
+</Tabs>
+</details>
+
+
+
 ### Mojo (Modular Platform)
 
 > Powerful CPU+GPU Programming
@@ -913,6 +1229,46 @@ export const expand = false
     #### Bazel 构建系统
 
     > Mojo 项目使用 Bazel 作为构建系统，提供高效的依赖管理和构建流程
+  </TabItem>
+</Tabs>
+</details>
+
+
+
+### Solidity
+
+> Solidity is a statically-typed, contract-oriented, curly-braces programming language for implementing smart contracts that run on the Ethereum Virtual Machine.
+- Website: https://soliditylang.org/
+- Documentation: https://docs.soliditylang.org/
+- GitHub Repo: https://github.com/argotorg/solidity
+
+<details open={expand}>
+<summary>Solidity Ecosystem</summary>
+<Tabs>
+  <TabItem value="Dependency Management" label="Dependency Management" default>
+    Repository: https://www.npmjs.com/
+
+    #### OpenZeppelin Contracts
+
+    > A library for secure smart contract development, providing implementations of ERC standards and reusable Solidity components.
+    - Website: https://www.openzeppelin.com/contracts
+    - Documentation: https://docs.openzeppelin.com/contracts/
+    - GitHub Repo: https://github.com/OpenZeppelin/openzeppelin-contracts
+  </TabItem>
+  <TabItem value="Framework" label="Framework">
+    #### Hardhat
+
+    > An Ethereum development environment for compiling, deploying, testing, and debugging smart contracts.
+    - Website: https://hardhat.org/
+    - Documentation: https://hardhat.org/docs
+    - GitHub Repo: https://github.com/NomicFoundation/hardhat
+
+    #### Foundry
+
+    > A fast, portable, and modular Ethereum development toolkit written in Rust (Forge, Cast, Anvil, Chisel).
+    - Website: https://getfoundry.sh/
+    - Documentation: https://getfoundry.sh/introduction/getting-started
+    - GitHub Repo: https://github.com/foundry-rs/foundry
   </TabItem>
 </Tabs>
 </details>
@@ -990,6 +1346,18 @@ export const expand = false
 > Indentation-based ClojureScript dialect in Rust and compiling to JavaScript ES Modules
 - Website: https://calcit-lang.org/
 - GitHub Repo: https://github.com/calcit-lang/calcit/
+
+### 易语言 / EPL (China)
+
+> 易语言（Easy Programming Language）是一款全中文编程语言与集成开发环境，使用简体中文编写代码，主要用于 Windows 桌面软件、小工具与业务系统的快速开发。
+- Website: http://www.eyuyan.com/
+- 后续产品（火山软件开发平台）: https://www.voldp.com/
+
+### aardio (China)
+
+> aardio 是一款 Windows 桌面软件快速开发工具与动态脚本语言，绿色免安装，支持 Unicode 与多线程，可方便地调用第三方语言或组件。
+- Website: https://www.aardio.com/
+- GitHub Org: https://github.com/aardio
 
 ### Squirrel
 
