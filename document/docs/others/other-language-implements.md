@@ -182,6 +182,45 @@ export const expand = false
 
 
 
+### Scala
+
+> Scala combines object-oriented and functional programming in one concise, high-level language. Scala's static types help avoid bugs in complex applications, and its JVM, JavaScript, and native runtimes enable you to build high-performance systems with easy access to huge ecosystems of libraries.
+- Website: https://www.scala-lang.org/
+- Documentation:
+  - Scala Documentation: https://docs.scala-lang.org/
+  - Scala 3 Language Reference: https://docs.scala-lang.org/scala3/reference/
+- GitHub Repo: https://github.com/scala/scala
+- Scala 3 Repo: https://github.com/scala/scala3
+
+<details open={expand}>
+<summary>Scala Ecosystem</summary>
+<Tabs>
+  <TabItem value="Build System" label="Build System" default>
+    #### sbt
+
+    > sbt is a simple build tool for Scala and Java projects.
+    - Website: https://www.scala-sbt.org/
+    - GitHub Repo: https://github.com/sbt/sbt
+
+    #### Scala CLI
+
+    > Command-line tool to interact with the Scala language; the official `scala` runner since Scala 3.5.0.
+    - Website: https://scala-cli.virtuslab.org/
+    - Documentation: https://scala-cli.virtuslab.org/docs/overview
+    - GitHub Repo: https://github.com/VirtusLab/scala-cli
+  </TabItem>
+  <TabItem value="IDE" label="IDE">
+    #### Metals
+
+    > Scala language server with rich IDE features.
+    - Website: https://scalameta.org/metals/
+    - GitHub Repo: https://github.com/scalameta/metals
+  </TabItem>
+</Tabs>
+</details>
+
+
+
 ### Go
 
 > *The Go programming language.*
@@ -391,6 +430,38 @@ export const expand = false
     > The Rust package manager
     - Documentation: https://doc.rust-lang.org/cargo
     - GitHub Repo: https://github.com/rust-lang/cargo
+  </TabItem>
+</Tabs>
+</details>
+
+
+
+### Swift
+
+> Swift is a powerful and intuitive programming language for building apps across Apple platforms and beyond, designed to be safe, fast, and expressive.
+- Website: https://www.swift.org/
+- Documentation: https://www.swift.org/documentation/
+- GitHub Repo: https://github.com/swiftlang/swift
+
+<details open={expand}>
+<summary>Swift Ecosystem</summary>
+<Tabs>
+  <TabItem value="Dependency Management" label="Dependency Management" default>
+    Repository: https://swiftpackageindex.com/
+
+    #### Swift Package Manager
+
+    > The Package Manager for the Swift Programming Language, integrated into the Swift toolchain and Xcode.
+    - Website: https://www.swift.org/package-manager/
+    - Documentation: https://docs.swift.org/latest/documentation/packagemanagerdocs/
+    - GitHub Repo: https://github.com/swiftlang/swift-package-manager
+
+    #### CocoaPods
+
+    > A dependency manager for Swift and Objective-C Cocoa projects (in maintenance mode).
+    - Website: https://cocoapods.org/
+    - Documentation: https://guides.cocoapods.org/
+    - GitHub Repo: https://github.com/CocoaPods/CocoaPods
   </TabItem>
 </Tabs>
 </details>
@@ -639,6 +710,43 @@ export const expand = false
 
 
 
+### Clojure
+
+> Clojure is a dynamic, general-purpose programming language; a dialect of Lisp, combining the approachability of a scripting language with an efficient and robust infrastructure for multithreaded programming.
+- Website: https://clojure.org/
+- Documentation:
+  - Getting Started: https://clojure.org/guides/getting_started
+  - Reference: https://clojure.org/reference
+- GitHub Repo: https://github.com/clojure/clojure
+
+<details open={expand}>
+<summary>Clojure Ecosystem</summary>
+<Tabs>
+  <TabItem value="Dependency Management" label="Dependency Management" default>
+    #### Clojure CLI / tools.deps
+
+    > Dependency management and CLI tooling built around `deps.edn`.
+    - Documentation: https://clojure.org/guides/deps_and_cli
+    - GitHub Repo: https://github.com/clojure/tools.deps
+
+    #### Leiningen
+
+    > The easiest way to use Clojure, with a focus on project automation and declarative configuration.
+    - Website: https://leiningen.org/
+    - Codeberg Repo: https://codeberg.org/leiningen/leiningen
+  </TabItem>
+  <TabItem value="Implementation" label="Implementation">
+    #### ClojureScript
+
+    > A compiler for Clojure that targets JavaScript.
+    - Website: https://clojurescript.org/
+    - GitHub Repo: https://github.com/clojure/clojurescript
+  </TabItem>
+</Tabs>
+</details>
+
+
+
 ### D
 
 > D is a general-purpose programming language with static typing, systems-level access, and C-like syntax. Modern convenience. Modeling power. Native efficiency.
@@ -730,6 +838,55 @@ export const expand = false
     > A universal installer and version manager for the Haskell toolchain (GHC, Cabal, Stack, HLS).
     - Website: https://www.haskell.org/ghcup/
     - GitHub Repo: https://github.com/haskell/ghcup-hs
+  </TabItem>
+</Tabs>
+</details>
+
+
+
+### Elixir / Erlang
+
+> Elixir is a dynamic, functional language for building scalable and maintainable applications on the Erlang Virtual Machine.
+- Website: https://elixir-lang.org/, https://www.erlang.org/
+- Documentation:
+  - Elixir Documentation: https://elixir-lang.org/docs.html
+  - Erlang/OTP Documentation: https://www.erlang.org/docs
+- GitHub Repo:
+  - Elixir: https://github.com/elixir-lang/elixir
+  - Erlang/OTP: https://github.com/erlang/otp
+
+<details open={expand}>
+<summary>Elixir / Erlang Ecosystem</summary>
+<Tabs>
+  <TabItem value="Dependency Management" label="Dependency Management" default>
+    Repository: https://hex.pm/
+
+    #### Hex
+
+    > The package manager for the Erlang ecosystem.
+    - Website: https://hex.pm/
+    - Documentation: https://hex.pm/docs/usage
+    - GitHub Repo: https://github.com/hexpm/hex
+  </TabItem>
+  <TabItem value="Build System" label="Build System">
+    #### Mix
+
+    > Mix is the build tool that ships with Elixir for creating, compiling, testing, and managing projects.
+    - Documentation: https://hexdocs.pm/mix/Mix.html
+
+    #### Rebar3
+
+    > The official build tool for Erlang.
+    - Website: https://rebar3.org/
+    - Documentation: https://rebar3.org/docs/getting-started/
+    - GitHub Repo: https://github.com/erlang/rebar3
+  </TabItem>
+  <TabItem value="Runtime" label="Runtime">
+    #### Erlang VM (BEAM)
+
+    > A runtime and ecosystem for building massively scalable soft real-time systems with high availability.
+    - Website: https://www.erlang.org/
+    - GitHub Repo: https://github.com/erlang/otp
   </TabItem>
 </Tabs>
 </details>
