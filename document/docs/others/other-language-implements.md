@@ -83,6 +83,7 @@ export const expand = false
 - **JavaScript**：浏览器端统治级语言，Node.js使其拓展至服务端（如Express框架）
 - **PHP**：专为Web开发设计，WordPress等CMS系统的核心语言
 - **Lua**：轻量级可嵌入脚本语言，采用 C 语言实现并提供简洁的 C API，广泛用于游戏开发（如 Roblox、Love2D）及 Web 服务扩展（如 OpenResty）
+- **PowerShell**：跨平台的 Shell 与脚本语言，基于 .NET 对象管道进行自动化与配置管理，广泛用于 Windows/Linux/macOS 的系统运维与 CI/CD
 
 ---
 
@@ -868,6 +869,56 @@ export const expand = false
     > Elegant Lua unit testing.
     - Documentation: https://lunarmodules.github.io/busted/
     - GitHub Repo: https://github.com/lunarmodules/busted
+  </TabItem>
+</Tabs>
+</details>
+
+
+
+### PowerShell
+
+> PowerShell is a cross-platform (Windows, Linux, and macOS) automation and configuration tool/framework that works well with your existing tools and is optimized for dealing with structured data (e.g. JSON, CSV, XML, etc.), REST APIs, and object models. It includes a command-line shell, an associated scripting language, and a framework for processing cmdlets.
+- Website: https://learn.microsoft.com/en-us/powershell/
+- Documentation: https://learn.microsoft.com/en-us/powershell/scripting/
+- GitHub Repo: https://github.com/PowerShell/PowerShell
+
+<details open={expand}>
+<summary>PowerShell Ecosystem</summary>
+<Tabs>
+  <TabItem value="Dependency Management" label="Dependency Management" default>
+    Repository: https://www.powershellgallery.com/
+
+    #### PowerShell Gallery
+
+    > The central repository for sharing and acquiring PowerShell code including PowerShell modules, scripts, and DSC resources.
+    - Website: https://www.powershellgallery.com/
+    - Documentation: https://learn.microsoft.com/en-us/powershell/gallery/overview
+
+    #### PSResourceGet
+
+    > PSResourceGet is the package manager for PowerShell.
+    - Documentation: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.psresourceget
+    - GitHub Repo: https://github.com/PowerShell/PSResourceGet
+  </TabItem>
+  <TabItem value="Tooling" label="Tooling">
+    #### Pester
+
+    > Pester is the ubiquitous test and mock framework for PowerShell.
+    - Website: https://pester.dev/
+    - Documentation: https://pester.dev/docs/quick-start
+    - GitHub Repo: https://github.com/pester/Pester
+
+    #### PSScriptAnalyzer
+
+    > PSScriptAnalyzer is a static code checker for PowerShell modules and scripts.
+    - Documentation: https://learn.microsoft.com/en-us/powershell/utility-modules/psscriptanalyzer/overview
+    - GitHub Repo: https://github.com/PowerShell/PSScriptAnalyzer
+
+    #### PowerShell for Visual Studio Code
+
+    > Provides PowerShell language and debugging support for Visual Studio Code.
+    - Documentation: https://code.visualstudio.com/docs/languages/powershell
+    - GitHub Repo: https://github.com/PowerShell/vscode-powershell
   </TabItem>
 </Tabs>
 </details>
